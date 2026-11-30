@@ -1,0 +1,2706 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="carbon">
+  <title>Arsitektur Lapisan 01 — Siklus Penjualan &amp; Penagihan (Chapter 14)</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Carbon) */
+      --background: #ffffff;
+      --surface-container-low: #f4f4f4;
+      --surface-container: #f4f4f4;
+      --surface-container-high: #e0e0e0;
+
+      /* Ink */
+      --on-surface: #161616;
+      --on-surface-variant: #525252;
+
+      /* Rules */
+      --outline: #8d8d8d;
+      --outline-variant: #e0e0e0;
+
+      /* Accents */
+      --primary: #0f62fe;
+      --on-primary: #ffffff;
+      --primary-container: #d0e2ff;
+      --on-primary-container: #161616;
+      --secondary: #6f6f6f;
+      --tertiary: #198038;
+      --error: #da1e28;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #0f62fe;
+      --data-2: #6929c4;
+      --data-3: #005d5d;
+      --data-4: #9f1853;
+      --data-context: #8d8d8d;
+
+      /* Fonts */
+      --font-headline: 'IBM Plex Sans', sans-serif;
+      --font-body: 'IBM Plex Sans', sans-serif;
+      --font-label: 'IBM Plex Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      /* Style effects */
+      --shadow-1: 0 2px 6px rgb(0 0 0 / 0.1);
+      --shadow-2: 0 4px 12px rgb(0 0 0 / 0.12);
+      --rule: 1px solid var(--outline-variant);
+      --field-rule: 1px solid var(--outline);
+      --indicator: 2px solid var(--primary);
+
+      /* Shared tokens */
+      --positive: #198038;
+      --warning: #b28600;
+      --focus: #0f62fe;
+      --primary-hover: color-mix(in srgb, var(--primary), var(--on-surface) 22%);
+      --control-bg: #defbe6;
+      --control-ink: #0e6027;
+      --risk-bg: #fff1f1;
+      --risk-ink: #a2191f;
+
+      /* Type scale (Dashboard / Explorer) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select { font-family: inherit; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1380px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography helpers */
+    .label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    .headline {
+      font-family: var(--font-headline);
+      font-weight: 300;
+      letter-spacing: 0;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .headline strong { font-weight: 600; }
+
+    /* Header */
+    .masthead {
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .masthead-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-md);
+    }
+    .masthead h1 {
+      font-size: var(--display-size);
+    }
+    .masthead-lede {
+      margin: 0;
+      max-width: 72ch;
+      color: var(--on-surface-variant);
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-tile {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      border-bottom: 2px solid transparent;
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .kpi-tile.is-primary {
+      border-bottom: var(--indicator);
+    }
+    .kpi-value {
+      font-family: var(--font-label);
+      font-weight: 300;
+      font-size: 1.875rem;
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+    .kpi-sub {
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Transaction Class Filter Bar */
+    .filter-section {
+      display: grid;
+      gap: var(--space-sm);
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-md);
+    }
+    .filter-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .tx-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      border-bottom: var(--rule);
+    }
+    .tx-tab {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+      font-weight: 400;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+      text-align: left;
+    }
+    .tx-tab:hover {
+      background: var(--surface-container);
+      color: var(--on-surface);
+    }
+    .tx-tab.is-active {
+      color: var(--on-surface);
+      font-weight: 600;
+      border-bottom: var(--indicator);
+      background: var(--surface-container);
+    }
+    .tx-code {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .tx-tab.is-active .tx-code {
+      color: var(--primary);
+    }
+
+    .mode-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--primary);
+      border-radius: 0;
+      min-height: 40px;
+      padding: 0 var(--space-md);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+    .btn-secondary {
+      background: var(--background);
+      color: var(--primary);
+    }
+    .btn-secondary:hover {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .btn-ghost {
+      background: var(--surface-container);
+      border-color: var(--outline-variant);
+      color: var(--on-surface);
+    }
+    .btn-ghost:hover {
+      background: var(--surface-container-high);
+    }
+    .btn[aria-pressed="true"] {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    /* Main Workspace Grid: Architecture Diagram + Inspector */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.25fr) minmax(320px, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Architecture Canvas */
+    .diagram-shell {
+      position: relative;
+      display: grid;
+      gap: var(--space-lg);
+      background: var(--background);
+    }
+
+    .status-strip {
+      background: var(--surface-container);
+      border-left: 3px solid var(--primary);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+    }
+    .status-strip-text {
+      font-size: 0.875rem;
+      color: var(--on-surface);
+    }
+    .status-strip-hint {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .diagram-stage {
+      position: relative;
+      display: grid;
+      gap: var(--space-xl);
+      min-height: 620px;
+    }
+
+    /* SVG Connectors overlay */
+    .flow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+    .wire-base {
+      fill: none;
+      stroke: var(--outline-variant);
+      stroke-width: 1.5;
+      transition: stroke var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+    }
+    .wire-active {
+      fill: none;
+      stroke: var(--primary);
+      stroke-width: 2.25;
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    .wire-dimmed {
+      opacity: 0.2;
+    }
+    .wire-dot {
+      fill: var(--primary);
+    }
+
+    /* Architectural Strata */
+    .stratum {
+      position: relative;
+      z-index: 2;
+      background: var(--surface-container);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .stratum-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-sm);
+    }
+    .stratum-title {
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    /* Function Cards Grid (Lapisan A & B) */
+    .fn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .node-card {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+      position: relative;
+      text-align: left;
+    }
+    .node-card:hover {
+      border-color: var(--outline);
+      background: var(--surface-container-low);
+    }
+    .node-card.is-selected {
+      border-color: var(--primary);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+    .node-card.is-related {
+      border-color: var(--primary);
+    }
+    .node-card.is-dimmed {
+      opacity: 0.32;
+    }
+
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .node-code {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .tx-badge {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      padding: 0.125rem 0.375rem;
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+    }
+    .node-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--on-surface);
+    }
+    .node-sub {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      line-height: 1.4;
+    }
+
+    /* Document Chips */
+    .doc-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      margin-top: auto;
+      padding-top: var(--space-xs);
+    }
+    .doc-chip {
+      appearance: none;
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      padding: 0.25rem 0.5rem;
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      cursor: pointer;
+      min-height: 28px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .doc-chip:hover {
+      background: var(--surface-container-high);
+      border-color: var(--outline);
+    }
+    .doc-chip.is-selected {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    /* Control Gate Badges (C1..C11) */
+    .ctrl-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      border-top: var(--rule);
+      padding-top: var(--space-sm);
+    }
+    .ctrl-pill {
+      appearance: none;
+      border: 1px solid var(--tertiary);
+      background: var(--control-bg);
+      color: var(--control-ink);
+      border-radius: var(--rounded-full);
+      padding: 0.125rem 0.5rem;
+      min-height: 24px;
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .ctrl-pill:hover {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+    .ctrl-pill.is-selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    /* Stratum C: Accounting System Pipeline (4 stages) */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .db-item-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .db-item {
+      font-size: 0.8125rem;
+      color: var(--on-surface);
+      background: var(--surface-container);
+      padding: 0.375rem 0.5rem;
+      border-left: 2px solid var(--outline);
+    }
+    .db-item.is-lit {
+      border-left-color: var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 500;
+    }
+
+    /* Stratum D: Interactive T-Accounts */
+    .t-accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .t-account-card {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+      cursor: pointer;
+      transition: border-color var(--dur-micro) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+    }
+    .t-account-card:hover {
+      border-color: var(--outline);
+    }
+    .t-account-card.is-selected {
+      border-color: var(--primary);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+    .t-account-card.is-dimmed {
+      opacity: 0.35;
+    }
+    .t-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid var(--on-surface);
+      padding-bottom: var(--space-xs);
+    }
+    .t-title {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+    }
+    .t-normal {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+    }
+    .t-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      position: relative;
+    }
+    .t-body::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1.5px;
+      background: var(--on-surface);
+      transform: translateX(-50%);
+    }
+    .t-side {
+      padding: var(--space-xs) var(--space-sm);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+    .t-side-label {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .t-entry {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-xs);
+      font-size: 0.8125rem;
+      padding: 0.25rem 0.375rem;
+      background: var(--surface-container);
+      border-left: 2px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .t-entry.is-lit {
+      background: var(--primary-container);
+      border-left-color: var(--primary);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+    .t-amt {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .t-balance-row {
+      border-top: var(--rule);
+      padding-top: var(--space-xs);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.8125rem;
+    }
+    .t-balance-val {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+
+    /* Simulation Bar */
+    .sim-bar {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .sim-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .sim-btn {
+      appearance: none;
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      padding: 0.375rem 0.625rem;
+      min-height: 36px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--on-surface);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .sim-btn:hover {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+    .sim-summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-lg);
+      padding-top: var(--space-xs);
+      border-top: var(--rule);
+      font-size: 0.8125rem;
+    }
+    .sim-metric strong {
+      font-family: var(--font-label);
+      font-weight: 600;
+    }
+
+    /* Right Column: Contextual Inspector Panel */
+    .inspector-panel {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      border-top: var(--indicator);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .inspector-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: var(--space-sm);
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-sm);
+    }
+    .inspector-title {
+      margin: var(--space-xs) 0 0;
+      font-size: var(--headline-size);
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .inspector-block {
+      background: var(--background);
+      padding: var(--space-md);
+      border: 1px solid var(--outline-variant);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .inspector-block.is-risk {
+      background: var(--risk-bg);
+      border-color: var(--error);
+    }
+    .inspector-block.is-control {
+      background: var(--control-bg);
+      border-color: var(--tertiary);
+    }
+    .inspector-list {
+      margin: 0;
+      padding-left: 1.125rem;
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.875rem;
+    }
+    .inspector-kv {
+      display: grid;
+      gap: 0.375rem;
+      font-size: 0.875rem;
+    }
+    .audit-obj-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded-full);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .tag-neutral {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    /* Simulation Journal Log */
+    .journal-log {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .log-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: var(--space-xs);
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .log-item {
+      font-size: 0.8125rem;
+      padding: 0.375rem 0;
+      border-bottom: var(--rule);
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .log-item:last-child { border-bottom: 0; }
+    .log-mono {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Bottom Reference Section: C1-C11 Control Matrix */
+    .matrix-section {
+      display: grid;
+      gap: var(--space-md);
+      border-top: var(--rule);
+      padding-top: var(--space-lg);
+    }
+    .matrix-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--space-md);
+    }
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+      min-width: 220px;
+    }
+    .field-input {
+      height: 40px;
+      background: var(--surface-container);
+      border: 0;
+      border-bottom: var(--field-rule);
+      padding: 0 var(--space-md);
+      font-size: 0.875rem;
+      color: var(--on-surface);
+    }
+    .field-select {
+      padding-right: var(--space-xl);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--outline-variant);
+    }
+    table.carbon-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.875rem;
+    }
+    table.carbon-table thead th {
+      background: var(--surface-container-high);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--rule);
+      white-space: nowrap;
+    }
+    table.carbon-table tbody tr {
+      background: var(--background);
+      border-bottom: var(--rule);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    table.carbon-table tbody tr:nth-child(even) {
+      background: var(--surface-container-low);
+    }
+    table.carbon-table tbody tr:hover {
+      background: var(--surface-container-high);
+    }
+    table.carbon-table tbody tr.is-selected {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    table.carbon-table td {
+      padding: var(--space-sm) var(--space-md);
+      vertical-align: top;
+    }
+
+    .footer-source {
+      border-top: var(--rule);
+      padding-top: var(--space-md);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 1120px) {
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .fn-grid, .pipeline-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-sm);
+        gap: var(--space-md);
+      }
+      .kpi-grid, .fn-grid, .pipeline-grid, .t-accounts-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .t-body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .t-body::before {
+        display: none;
+      }
+      .tx-tab {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+
+    <!-- Header -->
+    <header class="masthead">
+      <div class="masthead-meta">
+        <span class="label">Lapisan 01 · Arsitektur Sistem Audit</span>
+        <span class="label">Chapter 14 · Arens, Elder, Beasley &amp; Hogan (Ed. 18)</span>
+      </div>
+      <h1 class="headline">Arsitektur <strong>Siklus Penjualan dan Penagihan</strong></h1>
+      <p class="masthead-lede">
+        Peta interaktif aliran transaksi bisnis dari inisiasi pesanan pelanggan hingga dampaknya pada Akun T buku besar, lengkap dengan delapan fungsi bisnis, dokumen sumber, basis data akuntansi, serta sebelas gerbang pengendalian internal kunci (C1–C11).
+      </p>
+    </header>
+
+    <!-- KPI Scope Strip -->
+    <section class="kpi-grid" aria-label="Ringkasan Cakupan Arsitektur">
+      <div class="kpi-tile is-primary">
+        <span class="label">Kelas Transaksi</span>
+        <span class="kpi-value">05</span>
+        <span class="kpi-sub">Penjualan, Kas, Retur, Hapus Piutang, Estimasi</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="label">Fungsi Bisnis</span>
+        <span class="kpi-value">08</span>
+        <span class="kpi-sub">4 fungsi penjualan &amp; 4 fungsi penagihan/penyesuaian</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="label">Kontrol Kunci</span>
+        <span class="kpi-value">11</span>
+        <span class="kpi-sub">Gerbang pengendalian C1 s/d C11 terintegrasi</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="label">Akun T Utama</span>
+        <span class="kpi-value">04</span>
+        <span class="kpi-sub">Sales, AR, Cash in Bank, Allowance for Bad Debt</span>
+      </div>
+    </section>
+
+    <!-- Transaction Class Filter Bar -->
+    <section class="filter-section" aria-label="Filter Kelas Transaksi">
+      <div class="filter-header">
+        <div>
+          <p class="label">01 · Pilih Kelas Transaksi untuk Menelusuri Jalur Aliran Data</p>
+        </div>
+        <div class="mode-controls">
+          <button type="button" class="btn btn-ghost" id="btn-hover-mode" aria-pressed="false" onclick="toggleHoverMode(this)">
+            Mode Inspektor: Klik (Stabil)
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="resetHighlight()">
+            Tampilkan Semua Jalur
+          </button>
+        </div>
+      </div>
+
+      <div class="tx-tabs" role="tablist" aria-label="Lima Kelas Transaksi Utama">
+        <button type="button" class="tx-tab is-active" role="tab" aria-selected="true" data-tx="ALL" onclick="selectTxClass('ALL')">
+          <span class="tx-code">ALL</span>
+          <span>Semua Kelas Transaksi</span>
+        </button>
+        <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx="T1" onclick="selectTxClass('T1')">
+          <span class="tx-code">T1</span>
+          <span>Penjualan (Tunai &amp; Kredit)</span>
+        </button>
+        <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx="T2" onclick="selectTxClass('T2')">
+          <span class="tx-code">T2</span>
+          <span>Penerimaan Kas</span>
+        </button>
+        <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx="T3" onclick="selectTxClass('T3')">
+          <span class="tx-code">T3</span>
+          <span>Retur &amp; Pengurangan</span>
+        </button>
+        <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx="T4" onclick="selectTxClass('T4')">
+          <span class="tx-code">T4</span>
+          <span>Penghapusan Piutang</span>
+        </button>
+        <button type="button" class="tx-tab" role="tab" aria-selected="false" data-tx="T5" onclick="selectTxClass('T5')">
+          <span class="tx-code">T5</span>
+          <span>Estimasi Bad Debt</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Architecture Diagram + Contextual Inspector -->
+    <main class="workspace-grid">
+
+      <!-- Left: Layered System Diagram -->
+      <div class="diagram-shell">
+        <div class="status-strip" role="status" aria-live="polite">
+          <span class="status-strip-text" id="status-text">
+            Menampilkan seluruh arsitektur Lapisan 01. Klik atau arahkan kursor pada fungsi, dokumen, kontrol (C1–C11), atau Akun T.
+          </span>
+          <span class="status-strip-hint" id="status-hint">Fokus aktif: T1–T5</span>
+        </div>
+
+        <div class="diagram-stage" id="diagram-stage">
+          <svg class="flow-svg" id="flow-svg" aria-hidden="true"></svg>
+
+          <!-- Lapisan A: 4 Fungsi Penjualan -->
+          <section class="stratum" aria-label="Lapisan A: Fungsi Penjualan dan Dokumen Sumber">
+            <div class="stratum-head">
+              <div>
+                <span class="label">Lapisan A · Eksekusi Penjualan (Kelas Transaksi T1)</span>
+                <h2 class="stratum-title">Fungsi Bisnis 01–04 &amp; Dokumen Sumber Penjualan</h2>
+              </div>
+              <span class="label">Aliran fisik &amp; penagihan barang</span>
+            </div>
+
+            <div class="fn-grid">
+              <!-- F01 -->
+              <div class="node-card" id="node-F01" tabindex="0" data-kind="fn" data-id="F01" data-tx="T1"
+                   onclick="inspectItem('fn', 'F01')" onmouseenter="hoverItem('fn', 'F01')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F01')">
+                <div class="node-top">
+                  <span class="node-code">F01</span>
+                  <span class="tx-badge">T1 · Penjualan</span>
+                </div>
+                <h3 class="node-title">Pemrosesan Pesanan Pelanggan</h3>
+                <p class="node-sub">Menerima tawaran pembelian dan menerbitkan pesanan penjualan internal.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-CO" onclick="event.stopPropagation(); inspectItem('doc', 'CO')" onmouseenter="hoverItem('doc', 'CO')" onmouseleave="unhoverItem()">Customer Order</button>
+                  <button type="button" class="doc-chip" id="doc-SO" onclick="event.stopPropagation(); inspectItem('doc', 'SO')" onmouseenter="hoverItem('doc', 'SO')" onmouseleave="unhoverItem()">Sales Order</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C2" onclick="event.stopPropagation(); inspectItem('ctrl', 'C2')" onmouseenter="hoverItem('ctrl', 'C2')" onmouseleave="unhoverItem()">C2</button>
+                </div>
+              </div>
+
+              <!-- F02 -->
+              <div class="node-card" id="node-F02" tabindex="0" data-kind="fn" data-id="F02" data-tx="T1"
+                   onclick="inspectItem('fn', 'F02')" onmouseenter="hoverItem('fn', 'F02')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F02')">
+                <div class="node-top">
+                  <span class="node-code">F02</span>
+                  <span class="tx-badge">T1 · Penjualan</span>
+                </div>
+                <h3 class="node-title">Pemberian Persetujuan Kredit</h3>
+                <p class="node-sub">Otorisasi batas kredit independen sebelum pelepasan barang dari gudang.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-SO-CR" onclick="event.stopPropagation(); inspectItem('doc', 'SO')" onmouseenter="hoverItem('doc', 'SO')" onmouseleave="unhoverItem()">Sales Order (Otorisasi Kredit)</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C1" onclick="event.stopPropagation(); inspectItem('ctrl', 'C1')" onmouseenter="hoverItem('ctrl', 'C1')" onmouseleave="unhoverItem()">C1</button>
+                </div>
+              </div>
+
+              <!-- F03 -->
+              <div class="node-card" id="node-F03" tabindex="0" data-kind="fn" data-id="F03" data-tx="T1"
+                   onclick="inspectItem('fn', 'F03')" onmouseenter="hoverItem('fn', 'F03')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F03')">
+                <div class="node-top">
+                  <span class="node-code">F03</span>
+                  <span class="tx-badge">T1 · Penjualan</span>
+                </div>
+                <h3 class="node-title">Pengiriman Barang</h3>
+                <p class="node-sub">Titik kritis perpindahan kepemilikan aset &amp; pemicu pengakuan pendapatan.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-BOL" onclick="event.stopPropagation(); inspectItem('doc', 'BOL')" onmouseenter="hoverItem('doc', 'BOL')" onmouseleave="unhoverItem()">Bill of Lading</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C4" onclick="event.stopPropagation(); inspectItem('ctrl', 'C4')" onmouseenter="hoverItem('ctrl', 'C4')" onmouseleave="unhoverItem()">C4</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C5" onclick="event.stopPropagation(); inspectItem('ctrl', 'C5')" onmouseenter="hoverItem('ctrl', 'C5')" onmouseleave="unhoverItem()">C5</button>
+                </div>
+              </div>
+
+              <!-- F04 -->
+              <div class="node-card" id="node-F04" tabindex="0" data-kind="fn" data-id="F04" data-tx="T1"
+                   onclick="inspectItem('fn', 'F04')" onmouseenter="hoverItem('fn', 'F04')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F04')">
+                <div class="node-top">
+                  <span class="node-code">F04</span>
+                  <span class="tx-badge">T1 · Penjualan</span>
+                </div>
+                <h3 class="node-title">Penagihan &amp; Pencatatan</h3>
+                <p class="node-sub">Menerbitkan faktur sesuai pengiriman &amp; daftar harga resmi secara tepat waktu.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-INV" onclick="event.stopPropagation(); inspectItem('doc', 'INV')" onmouseenter="hoverItem('doc', 'INV')" onmouseleave="unhoverItem()">Sales Invoice</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C2" onclick="event.stopPropagation(); inspectItem('ctrl', 'C2')" onmouseenter="hoverItem('ctrl', 'C2')" onmouseleave="unhoverItem()">C2</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C3" onclick="event.stopPropagation(); inspectItem('ctrl', 'C3')" onmouseenter="hoverItem('ctrl', 'C3')" onmouseleave="unhoverItem()">C3</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C6" onclick="event.stopPropagation(); inspectItem('ctrl', 'C6')" onmouseenter="hoverItem('ctrl', 'C6')" onmouseleave="unhoverItem()">C6</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C7" onclick="event.stopPropagation(); inspectItem('ctrl', 'C7')" onmouseenter="hoverItem('ctrl', 'C7')" onmouseleave="unhoverItem()">C7</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C8" onclick="event.stopPropagation(); inspectItem('ctrl', 'C8')" onmouseenter="hoverItem('ctrl', 'C8')" onmouseleave="unhoverItem()">C8</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Lapisan B: 4 Fungsi Kas, Retur & Penyesuaian Piutang -->
+          <section class="stratum" aria-label="Lapisan B: Fungsi Penerimaan Kas, Retur, Penghapusan, dan Estimasi">
+            <div class="stratum-head">
+              <div>
+                <span class="label">Lapisan B · Realisasi &amp; Penyesuaian Piutang (T2–T5)</span>
+                <h2 class="stratum-title">Fungsi Bisnis 05–08 &amp; Dokumen Kontrol Terkait</h2>
+              </div>
+              <span class="label">Penerimaan kas, retur, write-off &amp; penyisihan</span>
+            </div>
+
+            <div class="fn-grid">
+              <!-- F05 -->
+              <div class="node-card" id="node-F05" tabindex="0" data-kind="fn" data-id="F05" data-tx="T2"
+                   onclick="inspectItem('fn', 'F05')" onmouseenter="hoverItem('fn', 'F05')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F05')">
+                <div class="node-top">
+                  <span class="node-code">F05</span>
+                  <span class="tx-badge">T2 · Kas Masuk</span>
+                </div>
+                <h3 class="node-title">Pemrosesan &amp; Pencatatan Kas</h3>
+                <p class="node-sub">Menerima, menyetor penuh ke bank, dan mencatat pembayaran pelanggan.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-REM" onclick="event.stopPropagation(); inspectItem('doc', 'REM')" onmouseenter="hoverItem('doc', 'REM')" onmouseleave="unhoverItem()">Remittance Advice</button>
+                  <button type="button" class="doc-chip" id="doc-PRE" onclick="event.stopPropagation(); inspectItem('doc', 'PRE')" onmouseenter="hoverItem('doc', 'PRE')" onmouseleave="unhoverItem()">Prelisting Cash</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C3" onclick="event.stopPropagation(); inspectItem('ctrl', 'C3')" onmouseenter="hoverItem('ctrl', 'C3')" onmouseleave="unhoverItem()">C3</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C9" onclick="event.stopPropagation(); inspectItem('ctrl', 'C9')" onmouseenter="hoverItem('ctrl', 'C9')" onmouseleave="unhoverItem()">C9</button>
+                </div>
+              </div>
+
+              <!-- F06 -->
+              <div class="node-card" id="node-F06" tabindex="0" data-kind="fn" data-id="F06" data-tx="T3"
+                   onclick="inspectItem('fn', 'F06')" onmouseenter="hoverItem('fn', 'F06')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F06')">
+                <div class="node-top">
+                  <span class="node-code">F06</span>
+                  <span class="tx-badge">T3 · Retur</span>
+                </div>
+                <h3 class="node-title">Retur &amp; Pengurangan Harga</h3>
+                <p class="node-sub">Memproses pengembalian barang rusak/salah dan potongan harga resmi.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-CM" onclick="event.stopPropagation(); inspectItem('doc', 'CM')" onmouseenter="hoverItem('doc', 'CM')" onmouseleave="unhoverItem()">Credit Memo</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C5" onclick="event.stopPropagation(); inspectItem('ctrl', 'C5')" onmouseenter="hoverItem('ctrl', 'C5')" onmouseleave="unhoverItem()">C5</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C8" onclick="event.stopPropagation(); inspectItem('ctrl', 'C8')" onmouseenter="hoverItem('ctrl', 'C8')" onmouseleave="unhoverItem()">C8</button>
+                </div>
+              </div>
+
+              <!-- F07 -->
+              <div class="node-card" id="node-F07" tabindex="0" data-kind="fn" data-id="F07" data-tx="T4"
+                   onclick="inspectItem('fn', 'F07')" onmouseenter="hoverItem('fn', 'F07')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F07')">
+                <div class="node-top">
+                  <span class="node-code">F07</span>
+                  <span class="tx-badge">T4 · Write-off</span>
+                </div>
+                <h3 class="node-title">Penghapusan Piutang Macet</h3>
+                <p class="node-sub">Menghapus saldo piutang tak tertagih dengan otorisasi berlapis anti-fraud.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-UA" onclick="event.stopPropagation(); inspectItem('doc', 'UA')" onmouseenter="hoverItem('doc', 'UA')" onmouseleave="unhoverItem()">Uncollectible Auth Form</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C3" onclick="event.stopPropagation(); inspectItem('ctrl', 'C3')" onmouseenter="hoverItem('ctrl', 'C3')" onmouseleave="unhoverItem()">C3</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C8" onclick="event.stopPropagation(); inspectItem('ctrl', 'C8')" onmouseenter="hoverItem('ctrl', 'C8')" onmouseleave="unhoverItem()">C8</button>
+                </div>
+              </div>
+
+              <!-- F08 -->
+              <div class="node-card" id="node-F08" tabindex="0" data-kind="fn" data-id="F08" data-tx="T5"
+                   onclick="inspectItem('fn', 'F08')" onmouseenter="hoverItem('fn', 'F08')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'fn', 'F08')">
+                <div class="node-top">
+                  <span class="node-code">F08</span>
+                  <span class="tx-badge">T5 · Bad Debt</span>
+                </div>
+                <h3 class="node-title">Penyisihan Kerugian Piutang</h3>
+                <p class="node-sub">Estimasi berkala beban piutang tak tertagih berbasis analisis umur piutang.</p>
+                <div class="doc-list">
+                  <button type="button" class="doc-chip" id="doc-AGE" onclick="event.stopPropagation(); inspectItem('doc', 'AGE')" onmouseenter="hoverItem('doc', 'AGE')" onmouseleave="unhoverItem()">Aged AR Trial Balance</button>
+                </div>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C11" onclick="event.stopPropagation(); inspectItem('ctrl', 'C11')" onmouseenter="hoverItem('ctrl', 'C11')" onmouseleave="unhoverItem()">C11</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Lapisan C: Basis Data Akuntansi & Pelaporan -->
+          <section class="stratum" aria-label="Lapisan C: Basis Data Akuntansi dan Pelaporan">
+            <div class="stratum-head">
+              <div>
+                <span class="label">Lapisan C · Sistem Pencatatan Akuntansi</span>
+                <h2 class="stratum-title">Aliran Data: File Transaksi → Jurnal → AR Database → General Ledger</h2>
+              </div>
+              <span class="label">Kontrol integritas C9, C10, C11</span>
+            </div>
+
+            <div class="pipeline-grid">
+              <!-- DB1: Transaction Files -->
+              <div class="node-card" id="node-DB1" tabindex="0" data-kind="db" data-id="DB1" data-tx="T1,T2,T3"
+                   onclick="inspectItem('db', 'DB1')" onmouseenter="hoverItem('db', 'DB1')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'db', 'DB1')">
+                <div class="node-top">
+                  <span class="node-code">L3.1</span>
+                  <span class="tx-badge">File Mentah</span>
+                </div>
+                <h3 class="node-title">File Transaksi (Transaction Files)</h3>
+                <ul class="db-item-list">
+                  <li class="db-item" data-item-tx="T1">Sales Transaction File</li>
+                  <li class="db-item" data-item-tx="T2">Cash Receipts Transaction File</li>
+                  <li class="db-item" data-item-tx="T3">Returns / Credit Memo File</li>
+                </ul>
+              </div>
+
+              <!-- DB2: Journals -->
+              <div class="node-card" id="node-DB2" tabindex="0" data-kind="db" data-id="DB2" data-tx="T1,T2,T3,T4,T5"
+                   onclick="inspectItem('db', 'DB2')" onmouseenter="hoverItem('db', 'DB2')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'db', 'DB2')">
+                <div class="node-top">
+                  <span class="node-code">L3.2</span>
+                  <span class="tx-badge">Jurnal</span>
+                </div>
+                <h3 class="node-title">Jurnal / Daftar Transaksi</h3>
+                <ul class="db-item-list">
+                  <li class="db-item" data-item-tx="T1">Sales Journal / Listing</li>
+                  <li class="db-item" data-item-tx="T2">Cash Receipts Journal</li>
+                  <li class="db-item" data-item-tx="T3">Sales Returns Journal</li>
+                  <li class="db-item" data-item-tx="T4,T5">General Journal (Write-off &amp; Bad Debt)</li>
+                </ul>
+              </div>
+
+              <!-- DB3: AR Database -->
+              <div class="node-card" id="node-DB3" tabindex="0" data-kind="db" data-id="DB3" data-tx="T1,T2,T3,T4,T5"
+                   onclick="inspectItem('db', 'DB3')" onmouseenter="hoverItem('db', 'DB3')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'db', 'DB3')">
+                <div class="node-top">
+                  <span class="node-code">L3.3</span>
+                  <span class="tx-badge">Sub-Buku Besar</span>
+                </div>
+                <h3 class="node-title">AR Database (Subledger)</h3>
+                <ul class="db-item-list">
+                  <li class="db-item" data-item-tx="T1,T2,T3,T4">Saldo Rinci per Pelanggan</li>
+                  <li class="db-item" data-item-tx="T1,T2,T3,T4,T5">Aged AR Trial Balance</li>
+                  <li class="db-item" data-item-tx="T1,T2,T3">Monthly Statement ke Pelanggan</li>
+                </ul>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C9" onclick="event.stopPropagation(); inspectItem('ctrl', 'C9')" onmouseenter="hoverItem('ctrl', 'C9')" onmouseleave="unhoverItem()">C9</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C10" onclick="event.stopPropagation(); inspectItem('ctrl', 'C10')" onmouseenter="hoverItem('ctrl', 'C10')" onmouseleave="unhoverItem()">C10</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C11" onclick="event.stopPropagation(); inspectItem('ctrl', 'C11')" onmouseenter="hoverItem('ctrl', 'C11')" onmouseleave="unhoverItem()">C11</button>
+                </div>
+              </div>
+
+              <!-- DB4: General Ledger -->
+              <div class="node-card" id="node-DB4" tabindex="0" data-kind="db" data-id="DB4" data-tx="T1,T2,T3,T4,T5"
+                   onclick="inspectItem('db', 'DB4')" onmouseenter="hoverItem('db', 'DB4')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'db', 'DB4')">
+                <div class="node-top">
+                  <span class="node-code">L3.4</span>
+                  <span class="tx-badge">Pelaporan</span>
+                </div>
+                <h3 class="node-title">General Ledger &amp; Laporan</h3>
+                <ul class="db-item-list">
+                  <li class="db-item" data-item-tx="T1,T2,T3,T4,T5">Akun Pengendali Buku Besar</li>
+                  <li class="db-item" data-item-tx="T1,T2,T3,T4,T5">Rekonsiliasi Subledger vs GL</li>
+                  <li class="db-item" data-item-tx="T1,T2,T3,T4,T5">Financial Statements</li>
+                </ul>
+                <div class="ctrl-row">
+                  <button type="button" class="ctrl-pill" data-ctrl="C10" onclick="event.stopPropagation(); inspectItem('ctrl', 'C10')" onmouseenter="hoverItem('ctrl', 'C10')" onmouseleave="unhoverItem()">C10</button>
+                  <button type="button" class="ctrl-pill" data-ctrl="C11" onclick="event.stopPropagation(); inspectItem('ctrl', 'C11')" onmouseenter="hoverItem('ctrl', 'C11')" onmouseleave="unhoverItem()">C11</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Lapisan D: Interactive T-Accounts & Live Simulator -->
+          <section class="stratum" aria-label="Dampak pada Akun T dan Simulasi Posting">
+            <div class="stratum-head">
+              <div>
+                <span class="label">Dampak Buku Besar · Figure 14-1 (Arens 18e)</span>
+                <h2 class="stratum-title">Visualisasi Interaktif Akun T (T-Accounts)</h2>
+              </div>
+              <span class="label">Satuan ilustrasi: Rp Juta</span>
+            </div>
+
+            <!-- Interactive Posting Simulator Controls -->
+            <div class="sim-bar">
+              <span class="label">Simulator Posting Transaksi ke Akun T (Klik untuk menguji dampak debit/kredit)</span>
+              <div class="sim-actions">
+                <button type="button" class="sim-btn" onclick="postSampleTx('credit_sale')">+ Penjualan Kredit (250)</button>
+                <button type="button" class="sim-btn" onclick="postSampleTx('cash_sale')">+ Penjualan Tunai (60)</button>
+                <button type="button" class="sim-btn" onclick="postSampleTx('cash_receipt')">+ Penerimaan Kas (180)</button>
+                <button type="button" class="sim-btn" onclick="postSampleTx('sales_return')">+ Retur Penjualan (15)</button>
+                <button type="button" class="sim-btn" onclick="postSampleTx('write_off')">+ Write-off Piutang (12)</button>
+                <button type="button" class="sim-btn" onclick="postSampleTx('bad_debt')">+ Estimasi Bad Debt (20)</button>
+                <button type="button" class="btn btn-ghost" onclick="resetSimulation()">Reset Saldo Awal</button>
+              </div>
+              <div class="sim-summary-strip" id="sim-summary-strip">
+                <span class="sim-metric">Net Sales: <strong id="sum-net-sales">Rp 1.440 jt</strong></span>
+                <span class="sim-metric">Piutang Bruto (AR): <strong id="sum-ar-gross">Rp 420 jt</strong></span>
+                <span class="sim-metric">Cadangan (AFDA): <strong id="sum-afda">Rp 32 jt</strong></span>
+                <span class="sim-metric">Nilai Realisasi Bersih (NRV): <strong id="sum-nrv">Rp 388 jt</strong></span>
+                <span class="sim-metric">Kas di Bank (Masuk): <strong id="sum-cash">Rp 1.150 jt</strong></span>
+              </div>
+            </div>
+
+            <!-- 4 Main T-Accounts -->
+            <div class="t-accounts-grid">
+              <!-- T1: Sales -->
+              <div class="t-account-card" id="node-TA_SALES" tabindex="0" data-kind="ta" data-id="TA_SALES" data-tx="T1"
+                   onclick="inspectItem('ta', 'TA_SALES')" onmouseenter="hoverItem('ta', 'TA_SALES')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'ta', 'TA_SALES')">
+                <div class="t-head">
+                  <span class="t-title">Sales (Penjualan)</span>
+                  <span class="t-normal">Normal: Kredit</span>
+                </div>
+                <div class="t-body">
+                  <div class="t-side">
+                    <span class="t-side-label">Debit</span>
+                    <div class="t-entry" data-entry-tx="NONE">
+                      <span>(Tidak ada rutin)</span>
+                      <span class="t-amt">—</span>
+                    </div>
+                  </div>
+                  <div class="t-side">
+                    <span class="t-side-label">Kredit</span>
+                    <div class="t-entry" data-entry-tx="T1">
+                      <span>Penjualan tunai</span>
+                      <span class="t-amt" id="val-sales-cash">300</span>
+                    </div>
+                    <div class="t-entry" data-entry-tx="T1">
+                      <span>Penjualan kredit</span>
+                      <span class="t-amt" id="val-sales-credit">1.200</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="t-balance-row">
+                  <span class="label">Saldo Penjualan Bruto (Kredit)</span>
+                  <span class="t-balance-val" id="bal-sales">Rp 1.500 jt</span>
+                </div>
+              </div>
+
+              <!-- T2: Accounts Receivable -->
+              <div class="t-account-card" id="node-TA_AR" tabindex="0" data-kind="ta" data-id="TA_AR" data-tx="T1,T2,T3,T4"
+                   onclick="inspectItem('ta', 'TA_AR')" onmouseenter="hoverItem('ta', 'TA_AR')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'ta', 'TA_AR')">
+                <div class="t-head">
+                  <span class="t-title">Accounts Receivable (Piutang Usaha)</span>
+                  <span class="t-normal">Normal: Debit</span>
+                </div>
+                <div class="t-body">
+                  <div class="t-side">
+                    <span class="t-side-label">Debit</span>
+                    <div class="t-entry" data-entry-tx="T1,T2,T3,T4">
+                      <span>Saldo awal</span>
+                      <span class="t-amt" id="val-ar-beg">250</span>
+                    </div>
+                    <div class="t-entry" data-entry-tx="T1">
+                      <span>Penjualan kredit</span>
+                      <span class="t-amt" id="val-ar-sales">1.200</span>
+                    </div>
+                  </div>
+                  <div class="t-side">
+                    <span class="t-side-label">Kredit</span>
+                    <div class="t-entry" data-entry-tx="T2">
+                      <span>Penerimaan kas</span>
+                      <span class="t-amt" id="val-ar-cash">950</span>
+                    </div>
+                    <div class="t-entry" data-entry-tx="T3">
+                      <span>Retur &amp; potongan</span>
+                      <span class="t-amt" id="val-ar-ret">60</span>
+                    </div>
+                    <div class="t-entry" data-entry-tx="T4">
+                      <span>Write-off piutang</span>
+                      <span class="t-amt" id="val-ar-wo">20</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="t-balance-row">
+                  <span class="label">Saldo Akhir AR (Debit)</span>
+                  <span class="t-balance-val" id="bal-ar">Rp 420 jt</span>
+                </div>
+              </div>
+
+              <!-- T3: Cash in Bank -->
+              <div class="t-account-card" id="node-TA_CASH" tabindex="0" data-kind="ta" data-id="TA_CASH" data-tx="T1,T2"
+                   onclick="inspectItem('ta', 'TA_CASH')" onmouseenter="hoverItem('ta', 'TA_CASH')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'ta', 'TA_CASH')">
+                <div class="t-head">
+                  <span class="t-title">Cash in Bank (Kas di Bank)</span>
+                  <span class="t-normal">Normal: Debit</span>
+                </div>
+                <div class="t-body">
+                  <div class="t-side">
+                    <span class="t-side-label">Debit (Arus Masuk Siklus Ini)</span>
+                    <div class="t-entry" data-entry-tx="T1">
+                      <span>Penjualan tunai</span>
+                      <span class="t-amt" id="val-cash-sales">300</span>
+                    </div>
+                    <div class="t-entry" data-entry-tx="T2">
+                      <span>Penerimaan piutang</span>
+                      <span class="t-amt" id="val-cash-rec">850</span>
+                    </div>
+                  </div>
+                  <div class="t-side">
+                    <span class="t-side-label">Kredit</span>
+                    <div class="t-entry" data-entry-tx="NONE">
+                      <span>(Siklus Akuisisi &amp; Bayar)</span>
+                      <span class="t-amt">—</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="t-balance-row">
+                  <span class="label">Total Arus Masuk Kas Siklus Penjualan</span>
+                  <span class="t-balance-val" id="bal-cash">Rp 1.150 jt</span>
+                </div>
+              </div>
+
+              <!-- T4: Allowance for Uncollectible Accounts -->
+              <div class="t-account-card" id="node-TA_AFDA" tabindex="0" data-kind="ta" data-id="TA_AFDA" data-tx="T4,T5"
+                   onclick="inspectItem('ta', 'TA_AFDA')" onmouseenter="hoverItem('ta', 'TA_AFDA')" onmouseleave="unhoverItem()"
+                   onkeydown="handleCardKey(event, 'ta', 'TA_AFDA')">
+                <div class="t-head">
+                  <span class="t-title">Allowance for Uncollectible Accounts</span>
+                  <span class="t-normal">Contra-Asset: Kredit</span>
+                </div>
+                <div class="t-body">
+                  <div class="t-side">
+                    <span class="t-side-label">Debit</span>
+                    <div class="t-entry" data-entry-tx="T4">
+                      <span>Write-off piutang macet</span>
+                      <span class="t-amt" id="val-afda-wo">20</span>
+                    </div>
+                  </div>
+                  <div class="t-side">
+                    <span class="t-side-label">Kredit</span>
+                    <div class="t-entry" data-entry-tx="T4,T5">
+                      <span>Saldo awal</span>
+                      <span class="t-amt" id="val-afda-beg">22</span>
+                    </div>
+                    <div class="t-entry" data-entry-tx="T5">
+                      <span>Estimasi bad debt</span>
+                      <span class="t-amt" id="val-afda-est">30</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="t-balance-row">
+                  <span class="label">Saldo Akhir Cadangan (Kredit)</span>
+                  <span class="t-balance-val" id="bal-afda">Rp 32 jt</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Journal Posting Log -->
+            <div class="journal-log">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm);">
+                <span class="label">Jejak Posting Simulasi &amp; Akun Nominal Terkait (Sales Returns / Bad Debt Expense / Cash Discounts)</span>
+                <span class="log-mono" id="log-count">Saldo referensi awal aktif</span>
+              </div>
+              <ul class="log-list" id="journal-log-list">
+                <li class="log-item">
+                  <span>Inisialisasi saldo awal ilustratif (Penjualan 1.500, AR Awal 250, Retur 60, Write-off 20, Estimasi Bad Debt 30).</span>
+                  <span class="log-mono">BASE</span>
+                </li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Right: Contextual Inspector Panel -->
+      <aside class="inspector-panel" aria-label="Panel Inspektor Detail Arsitektur">
+        <div class="inspector-head">
+          <div>
+            <span class="label" id="insp-kicker">Inspektor Arsitektur</span>
+            <h2 class="inspector-title" id="insp-title">F01 · Pemrosesan Pesanan Pelanggan</h2>
+          </div>
+          <span class="tx-badge" id="insp-badge">FUNGSI BISNIS</span>
+        </div>
+
+        <div class="inspector-block">
+          <span class="label">Definisi &amp; Peran Siklus</span>
+          <p id="insp-desc" style="margin:0; font-size:0.9375rem;"></p>
+        </div>
+
+        <div class="inspector-block">
+          <span class="label" id="insp-io-label">Dokumen Sumber &amp; Aliran Data</span>
+          <div class="inspector-kv" id="insp-io"></div>
+        </div>
+
+        <div class="inspector-block is-control">
+          <span class="label">Gerbang Pengendalian Internal &amp; Tujuan Audit</span>
+          <div class="inspector-kv" id="insp-controls"></div>
+          <div class="audit-obj-tags" id="insp-objectives"></div>
+        </div>
+
+        <div class="inspector-block is-risk">
+          <span class="label">Risiko Salah Saji / Fraud Jika Kontrol Lemah</span>
+          <ul class="inspector-list" id="insp-risks"></ul>
+        </div>
+
+        <div class="inspector-block">
+          <span class="label">Dampak ke Basis Data &amp; Akun T</span>
+          <p id="insp-ta-impact" style="margin:0; font-size:0.875rem;"></p>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Control Matrix Reference C1-C11 -->
+    <section class="matrix-section" aria-label="Matriks Pengendalian Internal Kunci C1 sampai C11">
+      <div class="matrix-toolbar">
+        <div>
+          <span class="label">Referensi Pengendalian Kunci · Figure 12-2 &amp; Chapter 14</span>
+          <h2 class="headline" style="font-size: var(--headline-size); margin-top: var(--space-xs);">
+            Matriks Gerbang Pengendalian <strong>C1 s/d C11</strong>
+          </h2>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:var(--space-md); align-items:end;">
+          <div class="field-group">
+            <label for="ctrl-search" class="label">Cari Kontrol / Tujuan Audit</label>
+            <input type="text" id="ctrl-search" class="field-input" placeholder="Misal: credit, prenumbered, C5..." oninput="filterControlTable()">
+          </div>
+          <div class="field-group">
+            <label for="ctrl-obj-filter" class="label">Filter Tujuan Audit</label>
+            <select id="ctrl-obj-filter" class="field-input field-select" onchange="filterControlTable()">
+              <option value="ALL">Semua Tujuan Audit (7)</option>
+              <option value="Occurrence">Occurrence (Keterjadian)</option>
+              <option value="Completeness">Completeness (Kelengkapan)</option>
+              <option value="Accuracy">Accuracy (Keakuratan)</option>
+              <option value="Posting & Summarization">Posting &amp; Summarization</option>
+              <option value="Classification">Classification (Klasifikasi)</option>
+              <option value="Timing">Timing (Ketepatan Waktu)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="carbon-table" id="ctrl-table">
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <th>Fungsi / Lapisan</th>
+              <th>Deskripsi Pengendalian Internal Kunci</th>
+              <th>Tujuan Audit Transaksi</th>
+              <th>Prosedur Uji Kontrol Auditor (TOC)</th>
+            </tr>
+          </thead>
+          <tbody id="ctrl-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer-source">
+      <span>Sumber materi: Alvin A. Arens, Randal J. Elder, Mark S. Beasley, &amp; Chris E. Hogan — <em>Auditing and Assurance Services: An Integrated Approach</em> (Ed. 18 Global, Bab 12 &amp; Bab 14, Gambar 12-2, Tabel 14-1, Gambar 14-1, dan Gambar 14-3).</span>
+      <span>Catatan: Nilai pada simulator Akun T bersifat ilustratif untuk pembelajaran.</span>
+    </footer>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA MODEL — Grounded strictly in Arens 18e Ch. 12 & Ch. 14
+    // =========================================================================
+
+    const TX_CLASSES = {
+      ALL: {
+        code: `ALL`,
+        name: `Semua Lima Kelas Transaksi Utama`,
+        desc: `Menampilkan keterkaitan penuh antara delapan fungsi bisnis (F01–F08), sebelas kontrol kunci (C1–C11), aliran basis data akuntansi, dan empat Akun T utama dalam siklus penjualan dan penagihan.`,
+        fns: [`F01`, `F02`, `F03`, `F04`, `F05`, `F06`, `F07`, `F08`],
+        dbs: [`DB1`, `DB2`, `DB3`, `DB4`],
+        tas: [`TA_SALES`, `TA_AR`, `TA_CASH`, `TA_AFDA`]
+      },
+      T1: {
+        code: `T1`,
+        name: `Penjualan (Tunai & Kredit)`,
+        desc: `Mencakup empat fungsi operasional berurutan: pemrosesan pesanan pelanggan (F01), persetujuan kredit (F02), pengiriman barang (F03), serta penagihan dan pencatatan penjualan (F04). Mengalir melalui Sales Transaction File dan Sales Journal ke AR Database dan General Ledger.`,
+        fns: [`F01`, `F02`, `F03`, `F04`],
+        dbs: [`DB1`, `DB2`, `DB3`, `DB4`],
+        tas: [`TA_SALES`, `TA_AR`, `TA_CASH`]
+      },
+      T2: {
+        code: `T2`,
+        name: `Penerimaan Kas (Cash Receipts)`,
+        desc: `Meliputi penerimaan uang tunai, cek, lockbox, atau transfer elektronik (EFT) atas penjualan tunai maupun pelunasan piutang (F05). Fokus utama pengendalian adalah mencegah pencurian kas melalui pemisahan tugas (C3) dan prelisting oleh pihak independen.`,
+        fns: [`F05`],
+        dbs: [`DB1`, `DB2`, `DB3`, `DB4`],
+        tas: [`TA_CASH`, `TA_AR`]
+      },
+      T3: {
+        code: `T3`,
+        name: `Retur & Pengurangan Harga Penjualan`,
+        desc: `Pemrosesan barang yang dikembalikan pelanggan atau pemberian potongan harga melalui Credit Memo bernomor urut (F06) yang diotorisasi pejabat penjualan, dicatat pada Sales Returns & Allowances Journal serta mengurangi saldo piutang pelanggan.`,
+        fns: [`F06`],
+        dbs: [`DB1`, `DB2`, `DB3`, `DB4`],
+        tas: [`TA_AR`]
+      },
+      T4: {
+        code: `T4`,
+        name: `Penghapusan Piutang Tak Tertagih`,
+        desc: `Penghapusan saldo piutang pelanggan yang dipastikan tidak tertagih menggunakan Uncollectible Account Authorization Form (F07) dan dicatat di General Journal. Wajib diawasi ketat untuk mencegah skema penutupan penggelapan kas (fraud cover-up).`,
+        fns: [`F07`],
+        dbs: [`DB2`, `DB3`, `DB4`],
+        tas: [`TA_AR`, `TA_AFDA`]
+      },
+      T5: {
+        code: `T5`,
+        name: `Estimasi Beban Kerugian Piutang`,
+        desc: `Penyisihan berkala (bulanan/kuartalan) atas porsi piutang yang diperkirakan tidak tertagih (F08) berdasarkan analisis Aged AR Trial Balance dari AR Database dan dicatat melalui General Journal ke Bad Debt Expense serta Allowance for Uncollectible Accounts.`,
+        fns: [`F08`],
+        dbs: [`DB2`, `DB3`, `DB4`],
+        tas: [`TA_AFDA`]
+      }
+    };
+
+    const FUNCTIONS_DATA = {
+      F01: {
+        code: `F01`,
+        name: `Pemrosesan Pesanan Pelanggan`,
+        en: `Processing Customer Orders`,
+        tx: `T1`,
+        desc: `Titik awal siklus penjualan. Permintaan barang dari pelanggan (Customer Order) diterima secara daring, telepon, atau tenaga penjual—secara hukum merupakan penawaran membeli—dan dikonversi menjadi Sales Order internal.`,
+        io: [
+          `Masukan: Customer Order (permintaan pembelian resmi pelanggan)`,
+          `Keluaran: Sales Order (deskripsi barang, kuantitas, dan syarat penjualan)`,
+          `Aliran lanjut: Diteruskan ke Fungsi Kredit (F02) dan Gudang/Pengiriman (F03)`
+        ],
+        controls: [`C2`],
+        objectives: [`Occurrence`, `Accuracy`],
+        risks: [
+          `Pencatatan penjualan tanpa pesanan pelanggan yang sah (penjualan fiktif).`,
+          `Kesalahan spesifikasi barang atau kuantitas saat konversi ke Sales Order.`
+        ],
+        taImpact: `Belum memengaruhi Akun T secara langsung hingga pengiriman barang (F03) dan penagihan (F04) terjadi.`
+      },
+      F02: {
+        code: `F02`,
+        name: `Pemberian Persetujuan Kredit`,
+        en: `Granting Credit`,
+        tx: `T1`,
+        desc: `Persetujuan kredit oleh pejabat berwenang atau sistem komputer sebelum barang dikirim. Fungsi kredit harus dipisahkan dari bagian penjualan karena tenaga penjual cenderung mengejar volume meski berisiko piutang macet tinggi.`,
+        io: [
+          `Masukan: Sales Order & batas kredit pada Customer Master File`,
+          `Keluaran: Sales Order yang telah disetujui kreditnya untuk pengiriman`,
+          `Aliran lanjut: Otorisasi ke bagian Pengiriman (F03)`
+        ],
+        controls: [`C1`],
+        objectives: [`Accuracy`, `Occurrence`],
+        risks: [
+          `Pengiriman barang kepada pelanggan berisiko gagal bayar atau melebihi batas kredit.`,
+          `Estimasi cadangan kerugian piutang meningkat drastis akibat penjualan kredit tak terkendali.`
+        ],
+        taImpact: `Menjaga kualitas saldo debit Accounts Receivable agar tetap tertagih dan memengaruhi kebutuhan Allowance for Uncollectible Accounts.`
+      },
+      F03: {
+        code: `F03`,
+        name: `Pengiriman Barang`,
+        en: `Shipping Goods`,
+        tx: `T1`,
+        desc: `Titik kritis pertama di mana perusahaan menyerahkan kepemilikan aset. Sesuai standar akuntansi (ASC 606), pendapatan diakui saat kewajiban pelaksanaan terpenuhi melalui pengiriman barang yang didokumentasikan oleh Bill of Lading.`,
+        io: [
+          `Masukan: Sales Order yang telah mendapat otorisasi kredit`,
+          `Keluaran: Shipping Document / Bill of Lading bernomor urut tercetak`,
+          `Aliran lanjut: Diteruskan harian ke Penagihan (F04) & memperbarui persediaan perpetual`
+        ],
+        controls: [`C4`, `C5`],
+        objectives: [`Completeness`, `Timing`, `Occurrence`],
+        risks: [
+          `Barang sudah dikirim ke pelanggan tetapi gagal ditagih (unbilled shipments — pelanggaran Completeness).`,
+          `Kesalahan pisah batas (cutoff) akhir periode antara tanggal pengiriman dan tanggal pencatatan penjualan.`
+        ],
+        taImpact: `Menjadi dasar bukti fisik untuk mendebit Accounts Receivable dan mengkredit Sales pada saat faktur diterbitkan.`
+      },
+      F04: {
+        code: `F04`,
+        name: `Penagihan Pelanggan & Pencatatan`,
+        en: `Billing Customers and Recording Sales`,
+        tx: `T1`,
+        desc: `Menerbitkan Sales Invoice atas seluruh barang yang dikirim dengan harga resmi dari daftar harga terotorisasi, lalu memperbarui Sales Transaction File, Sales Journal, AR Database, dan General Ledger secara akurat.`,
+        io: [
+          `Masukan: Bill of Lading, Sales Order, dan Price List Database resmi`,
+          `Keluaran: Sales Invoice, Sales Transaction File, Sales Journal, AR Database`,
+          `Aspek kunci: Semua pengiriman ditagih (Completeness), tidak ganda (Occurrence), nilai tepat (Accuracy)`
+        ],
+        controls: [`C2`, `C3`, `C6`, `C7`, `C8`, `C10`, `C11`],
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`, `Posting & Summarization`, `Classification`, `Timing`],
+        risks: [
+          `Penagihan ganda atas satu pengiriman (duplicate billing).`,
+          `Penggunaan harga jual yang salah atau kesalahan perkalian kuantitas x harga.`,
+          `Salah posting ke akun pelanggan di AR Database atau salah klasifikasi penjualan tunai vs kredit.`
+        ],
+        taImpact: `Menambah Kredit Akun Sales dan mendebit Accounts Receivable (jika kredit) atau Cash in Bank (jika tunai).`
+      },
+      F05: {
+        code: `F05`,
+        name: `Pemrosesan & Pencatatan Penerimaan Kas`,
+        en: `Processing and Recording Cash Receipts`,
+        tx: `T2`,
+        desc: `Menerima pembayaran (tunai, cek, lockbox, atau EFT), menyusun Prelisting of Cash Receipts oleh petugas independen, menyetorkan penuh ke bank setiap hari, dan mencatat ke Cash Receipts Journal serta AR Database.`,
+        io: [
+          `Masukan: Cek/EFT pelanggan & Remittance Advice`,
+          `Keluaran: Prelisting of Cash Receipts, Deposit Slip, Cash Receipts Transaction File & Journal`,
+          `Aliran lanjut: Memperbarui Cash in Bank (Debit) dan mengurangi saldo pelanggan di AR Database (Kredit)`
+        ],
+        controls: [`C3`, `C9`, `C10`, `C11`],
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`, `Posting & Summarization`, `Timing`],
+        risks: [
+          `Pencurian atau penggelapan kas sebelum dicatat (skimming) atau penundaan pencatatan (lapping).`,
+          `Kas diterima tetapi tidak dikreditkan ke akun pelanggan yang tepat.`
+        ],
+        taImpact: `Mendebit Cash in Bank (dan Cash Discounts Taken bila ada) serta mengkredit Accounts Receivable.`
+      },
+      F06: {
+        code: `F06`,
+        name: `Retur & Pengurangan Harga Penjualan`,
+        en: `Processing and Recording Sales Returns and Allowances`,
+        tx: `T3`,
+        desc: `Memproses pengembalian barang dari pelanggan atau pemberian keringanan harga dengan menerbitkan Credit Memo bernomor urut tercetak setelah diverifikasi bukti penerimaan barang retur dan disetujui pejabat berwenang.`,
+        io: [
+          `Masukan: Klaim pelanggan / laporan penerimaan barang retur`,
+          `Keluaran: Credit Memo resmi & entri Sales Returns and Allowances Journal`,
+          `Aliran lanjut: Mengurangi saldo piutang di AR Database dan Buku Besar`
+        ],
+        controls: [`C5`, `C8`, `C9`],
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`, `Timing`],
+        risks: [
+          `Penerbitan Credit Memo fiktif untuk menutupi pencurian uang kas pelanggan.`,
+          `Retur akhir tahun tidak dicatat untuk melebihsajikan pendapatan penjualan.`
+        ],
+        taImpact: `Mendebit akun kontra Sales Returns and Allowances dan mengkredit Accounts Receivable.`
+      },
+      F07: {
+        code: `F07`,
+        name: `Penghapusan Piutang Tak Tertagih`,
+        en: `Writing Off Uncollectible Accounts Receivable`,
+        tx: `T4`,
+        desc: `Setelah seluruh upaya penagihan dinyatakan gagal (misalnya pelanggan pailit), pejabat berwenang menandatangani Uncollectible Account Authorization Form sebagai dasar pencatatan penghapusan di General Journal.`,
+        io: [
+          `Masukan: Analisis piutang macet & persetujuan kredit/manajemen senior`,
+          `Keluaran: Uncollectible Account Authorization Form & entri General Journal`,
+          `Aliran lanjut: Menghapus saldo pelanggan pada AR Database & Allowance`
+        ],
+        controls: [`C3`, `C8`],
+        objectives: [`Occurrence`, `Accuracy`, `Posting & Summarization`],
+        risks: [
+          `Karyawan yang menggelapkan kas pelanggan menghapus piutang tersebut sebagai macet untuk menghilangkan jejak (fraud cover-up).`
+        ],
+        taImpact: `Mendebit Allowance for Uncollectible Accounts dan mengkredit Accounts Receivable (tidak mengubah Nilai Realisasi Bersih AR).`
+      },
+      F08: {
+        code: `F08`,
+        name: `Penyisihan Kerugian Piutang`,
+        en: `Providing for Bad Debts`,
+        tx: `T5`,
+        desc: `Penyesuaian periodik (bulanan atau kuartalan) untuk mengakui beban estimasi piutang yang tidak dapat ditagih berdasarkan evaluasi Aged AR Trial Balance yang dihasilkan dari AR Database.`,
+        io: [
+          `Masukan: Aged AR Trial Balance (pengelompokan umur <30, 31–60, >60 hari)`,
+          `Keluaran: Jurnal penyesuaian estimasi pada General Journal`,
+          `Aliran lanjut: Memperbarui Allowance for Uncollectible Accounts di General Ledger`
+        ],
+        controls: [`C11`],
+        objectives: [`Accuracy`, `Classification`, `Timing`],
+        risks: [
+          `Estimasi cadangan terlalu rendah (understated) sehingga laba dan aset bersih piutang tersaji terlalu tinggi.`
+        ],
+        taImpact: `Mendebit Bad Debt Expense dan mengkredit Allowance for Uncollectible Accounts.`
+      }
+    };
+
+    const DOCUMENTS_DATA = {
+      CO: {
+        code: `DOC-01`,
+        name: `Customer Order`,
+        fn: `F01 · Pemrosesan Pesanan Pelanggan`,
+        desc: `Permintaan pembelian barang oleh pelanggan. Dapat diterima melalui portal web/EDI, telepon, surat, atau tenaga penjual. Secara hukum merupakan tawaran untuk membeli barang sesuai ketentuan.`,
+        controls: [`C2`],
+        objectives: [`Occurrence`],
+        risks: [`Pesanan fiktif atau tidak sah dapat memicu pencatatan penjualan yang tidak pernah diminta pelanggan.`],
+        taImpact: `Menjadi dokumen bukti awal saat auditor melakukan vouching dari Sales Journal mundur ke bukti pendukung (uji Occurrence).`
+      },
+      SO: {
+        code: `DOC-02`,
+        name: `Sales Order`,
+        fn: `F01 & F02 · Pesanan Penjualan & Kredit`,
+        desc: `Dokumen internal untuk mengomunikasikan deskripsi, kuantitas, dan informasi terkait barang yang dipesan pelanggan. Juga digunakan sebagai tempat pencatatan persetujuan kredit dan otorisasi pengiriman.`,
+        controls: [`C1`, `C2`],
+        objectives: [`Occurrence`, `Accuracy`],
+        risks: [`Barang dikirim tanpa otorisasi kredit yang sah jika Sales Order dilewati.`],
+        taImpact: `Menjembatani pesanan pelanggan dengan Bill of Lading dan Sales Invoice.`
+      },
+      BOL: {
+        code: `DOC-03`,
+        name: `Bill of Lading (Shipping Document)`,
+        fn: `F03 · Pengiriman Barang`,
+        desc: `Kontrak tertulis antara pengangkut dan penjual atas penerimaan serta pengiriman barang. Disiapkan saat pengiriman dan sering dikirim secara elektronik untuk memicu pembuatan faktur penjualan serta pembaruan persediaan perpetual.`,
+        controls: [`C2`, `C4`, `C5`, `C6`],
+        objectives: [`Completeness`, `Occurrence`, `Timing`],
+        risks: [`Jika Bill of Lading tidak bernomor urut dan dipertanggungjawabkan, barang dapat terkirim tanpa pernah ditagih (unbilled shipments).`],
+        taImpact: `Titik awal prosedur Tracing auditor (dari Bill of Lading ke Sales Journal) untuk menguji Completeness penjualan.`
+      },
+      INV: {
+        code: `DOC-04`,
+        name: `Sales Invoice`,
+        fn: `F04 · Penagihan Pelanggan`,
+        desc: `Dokumen atau catatan elektronik yang menunjukkan deskripsi dan kuantitas barang terjual, harga, biaya angkut, asuransi, syarat pembayaran, dan tanggal jatuh tempo. Menjadi dasar pembaruan Sales Transaction File dan AR Database.`,
+        controls: [`C2`, `C6`, `C7`, `C8`],
+        objectives: [`Occurrence`, `Accuracy`, `Classification`, `Timing`],
+        risks: [`Harga tidak sesuai daftar resmi, salah hitung ekstensi, atau pencatatan ganda.`],
+        taImpact: `Langsung memicu entri Sales Journal (Kredit Sales, Debit Accounts Receivable).`
+      },
+      REM: {
+        code: `DOC-05`,
+        name: `Remittance Advice`,
+        fn: `F05 · Penerimaan Kas`,
+        desc: `Dokumen yang menyertai faktur penjualan yang dikirim ke pelanggan dan dikembalikan bersama pembayaran (atau informasi pembayaran elektronik) untuk mengidentifikasi nama pelanggan, nomor faktur, dan jumlah yang dibayar.`,
+        controls: [`C3`],
+        objectives: [`Accuracy`, `Posting & Summarization`],
+        risks: [`Pembayaran dikreditkan ke akun pelanggan yang salah apabila Remittance Advice hilang atau tidak dicocokkan.`],
+        taImpact: `Mendukung pengkreditan saldo pelanggan di Accounts Receivable Database dan Cash Receipts Journal.`
+      },
+      PRE: {
+        code: `DOC-06`,
+        name: `Prelisting of Cash Receipts`,
+        fn: `F05 · Penerimaan Kas`,
+        desc: `Daftar penerimaan kas yang dibuat segera saat pembayaran diterima (misalnya oleh resepsionis yang membuka surat) oleh pihak yang tidak memiliki akses ke pencatatan penjualan, piutang, maupun buku besar kas.`,
+        controls: [`C3`],
+        objectives: [`Completeness`, `Accuracy`, `Timing`],
+        risks: [`Tanpa prelisting independen, kas yang diterima melalui pos mudah digelapkan sebelum dicatat.`],
+        taImpact: `Auditor membandingkan Prelisting dengan Cash Receipts Journal dan rekening koran bank (Proof of Cash Receipts) untuk menguji Debit Cash in Bank.`
+      },
+      CM: {
+        code: `DOC-07`,
+        name: `Credit Memo`,
+        fn: `F06 · Retur & Pengurangan Harga`,
+        desc: `Dokumen bernomor urut tercetak yang menunjukkan pengurangan jumlah tagihan dari pelanggan karena barang dikembalikan atau pengurangan harga. Strukturnya mirip Sales Invoice namun mengurangi piutang.`,
+        controls: [`C5`, `C8`, `C9`],
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`],
+        risks: [`Credit Memo tanpa otorisasi dapat disalahgunakan untuk menutupi pencurian kas.`],
+        taImpact: `Mengurangi saldo Kredit Accounts Receivable dan menambah Debit Sales Returns and Allowances.`
+      },
+      UA: {
+        code: `DOC-08`,
+        name: `Uncollectible Account Authorization Form`,
+        fn: `F07 · Penghapusan Piutang`,
+        desc: `Formulir internal yang digunakan untuk mengotorisasi penghapusan saldo piutang pelanggan yang sudah tidak mungkin tertagih setelah seluruh upaya penagihan formal dilakukan.`,
+        controls: [`C3`, `C8`],
+        objectives: [`Occurrence`, `Accuracy`],
+        risks: [`Penghapusan piutang tanpa persetujuan pejabat independen berisiko menyembunyikan penyelewengan penerimaan kas.`],
+        taImpact: `Menjadi dasar General Journal untuk mendebit Allowance for Uncollectible Accounts dan mengkredit Accounts Receivable.`
+      },
+      AGE: {
+        code: `RPT-01`,
+        name: `Aged Accounts Receivable Trial Balance`,
+        fn: `F08 & L3.3 · Laporan Umur Piutang`,
+        desc: `Daftar yang dibuat langsung dari AR Database yang merinci saldo terutang setiap pelanggan serta pengelompokan lamanya waktu terutang sejak tanggal penjualan (misal <30 hari, 31–60 hari, 61–90 hari, >90 hari).`,
+        controls: [`C9`, `C11`],
+        objectives: [`Accuracy`, `Posting & Summarization`],
+        risks: [`Ketidakakuratan klasifikasi umur piutang menyebabkan estimasi Allowance for Uncollectible Accounts menyesatkan.`],
+        taImpact: `Menjadi dasar penghitungan estimasi Kredit Allowance for Uncollectible Accounts (T5) dan objek utama audit saldo akhir AR (Fase III).`
+      }
+    };
+
+    const CONTROLS_DATA = [
+      {
+        code: `C1`,
+        fn: `F02 · Pemberian Kredit`,
+        title: `Persetujuan Kredit Otomatis Berdasarkan Batas Kredit`,
+        desc: `Kredit disetujui secara otomatis oleh program komputer dengan membandingkan nilai pesanan terhadap batas kredit resmi (authorized credit limits) pelanggan.`,
+        objectives: [`Accuracy`, `Occurrence`],
+        toc: `Uji batas kredit dalam sistem dengan memasukkan pesanan uji melebihi limit atau memeriksa persetujuan kredit pada sampel Sales Order.`,
+        risks: `Penjualan kepada pelanggan yang tidak layak kredit sehingga piutang macet tidak tertagih.`
+      },
+      {
+        code: `C2`,
+        fn: `F01, F04 · Pesanan & Penagihan`,
+        title: `Penjualan Didukung Dokumen Pengiriman & Pesanan Sah`,
+        desc: `Setiap penjualan yang dicatat didukung oleh dokumen pengiriman (Bill of Lading) yang terotorisasi dan pesanan pelanggan (Customer Order) yang telah disetujui.`,
+        objectives: [`Occurrence`, `Accuracy`],
+        toc: `Inspeksi sampel faktur penjualan dan cocokkan dengan Bill of Lading terotorisasi serta Customer Order yang disetujui.`,
+        risks: `Pencatatan penjualan fiktif tanpa ada pengiriman barang nyata.`
+      },
+      {
+        code: `C3`,
+        fn: `F04, F05, F07 · Pemisahan Tugas`,
+        title: `Pemisahan Tugas Penagihan, Pencatatan & Penanganan Kas`,
+        desc: `Pemisahan tugas yang memadai antara personel yang melakukan penagihan (billing), pencatatan penjualan/AR, dan penanganan fisik penerimaan kas (cash receipts).`,
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`],
+        toc: `Observasi apakah petugas penerima kas tidak memiliki akses pencatatan akuntansi/AR serta wawancara mengenai pembagian tugas.`,
+        risks: `Penggelapan kas (skimming/lapping) yang ditutupi dengan memanipulasi faktur atau menghapus piutang.`
+      },
+      {
+        code: `C4`,
+        fn: `F03 · Pengiriman Barang`,
+        title: `Penerusan Dokumen Pengiriman Harian ke Penagihan`,
+        desc: `Dokumen pengiriman (Bill of Lading) diteruskan secara elektronik atau fisik ke bagian penagihan setiap hari dan ditagih pada hari kerja berikutnya.`,
+        objectives: [`Completeness`, `Timing`],
+        toc: `Observasi alur penerusan harian dokumen pengiriman ke bagian penagihan dan cek ketepatan tanggal penagihan.`,
+        risks: `Keterlambatan penagihan dan pelanggaran pisah batas (cutoff) penjualan di akhir periode.`
+      },
+      {
+        code: `C5`,
+        fn: `F03, F06 · Pengiriman & Retur`,
+        title: `Dokumen Bernomor Urut Tercetak & Dipertanggungjawabkan`,
+        desc: `Dokumen pengiriman (serta faktur dan credit memo) diberi nomor urut tercetak (prenumbered) dan dipertanggungjawabkan urutannya setiap minggu untuk mendeteksi celah atau duplikasi.`,
+        objectives: [`Completeness`, `Timing`],
+        toc: `Lakukan pengujian urutan nomor dokumen pengiriman (account for a sequence) dan telusuri ke Sales Journal.`,
+        risks: `Pengiriman barang terlewat untuk ditagih (unbilled) atau tertagih dua kali.`
+      },
+      {
+        code: `C6`,
+        fn: `F04 · Penagihan`,
+        title: `Perbandingan Total Batch Kuantitas Dikirim vs Ditagih`,
+        desc: `Total batch kuantitas barang yang dikirim dibandingkan dengan total kuantitas yang ditagih pada faktur penjualan sebelum atau sesudah pemrosesan.`,
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`],
+        toc: `Periksa arsip total batch untuk paraf/inisial petugas kontrol data dan hitung ulang total kuantitas pengiriman vs laporan input.`,
+        risks: `Selisih kuantitas antara barang keluar gudang dengan yang ditagihkan kepada pelanggan.`
+      },
+      {
+        code: `C7`,
+        fn: `F04 · Penagihan`,
+        title: `Penggunaan Daftar Harga Resmi (Approved Price List)`,
+        desc: `Harga jual per unit diperoleh secara otomatis dari basis data daftar harga resmi yang telah disetujui manajemen; perubahan harga memerlukan otorisasi khusus.`,
+        objectives: [`Accuracy`],
+        toc: `Periksa sampel faktur penjualan terhadap daftar harga komputer yang terotorisasi dan reviu persetujuan perubahan file harga sepanjang tahun.`,
+        risks: `Penggunaan harga tidak sah, diskon tidak terotorisasi, atau salah tagih ke pelanggan.`
+      },
+      {
+        code: `C8`,
+        fn: `F04, F06, F07 · Verifikasi Internal`,
+        title: `Verifikasi Internal atas Transaksi & Klasifikasi`,
+        desc: `Program komputer atau personel independen memverifikasi keakuratan faktur penjualan (perkalian, penjumlahan, klasifikasi akun), memo kredit, dan otorisasi penghapusan piutang.`,
+        objectives: [`Accuracy`, `Classification`],
+        toc: `Inspeksi dokumen penjualan dan memo kredit untuk melihat bukti paraf atau log elektronik verifikasi internal.`,
+        risks: `Kesalahan matematis faktur atau salah klasifikasi antara penjualan tunai dan kredit.`
+      },
+      {
+        code: `C9`,
+        fn: `F05, L3.3 · Subledger AR`,
+        title: `Pengiriman Laporan Bulanan (Monthly Statements)`,
+        desc: `Laporan saldo bulanan dikirim kepada pelanggan setiap bulan oleh personel independen (yang tidak menangani kas atau pencatatan AR) agar pelanggan dapat melaporkan jika ada selisih.`,
+        objectives: [`Occurrence`, `Accuracy`, `Posting & Summarization`],
+        toc: `Observasi pengiriman laporan bulanan selama satu bulan uji dan konfirmasi bahwa keluhan pelanggan diarahkan ke pihak independen.`,
+        risks: `Salah catat saldo piutang atau penggelapan kas pelanggan tidak terdeteksi dalam waktu lama.`
+      },
+      {
+        code: `C10`,
+        fn: `L3.3, L3.4 · Posting Sistem`,
+        title: `Posting Otomatis ke AR Database & General Ledger`,
+        desc: `Sistem komputer memposting transaksi penjualan dan penerimaan kas secara otomatis dari file transaksi ke catatan pembantu piutang (AR Database) dan Buku Besar Umum (General Ledger).`,
+        objectives: [`Posting & Summarization`],
+        toc: `Gunakan perangkat lunak audit (CAATs/ADA) untuk menelusuri posting batch transaksi ke sub-buku besar AR dan buku besar umum.`,
+        risks: `Ketidaksesuaian antara rincian piutang pelanggan dengan saldo pengendali di buku besar.`
+      },
+      {
+        code: `C11`,
+        fn: `F08, L3.3, L3.4 · Rekonsiliasi`,
+        title: `Rekonsiliasi Bulanan AR Database ke General Ledger`,
+        desc: `Total saldo seluruh pelanggan pada Accounts Receivable Database direkonsiliasi secara rutin setiap bulan dengan akun pengendali Accounts Receivable di General Ledger.`,
+        objectives: [`Posting & Summarization`],
+        toc: `Inspeksi bukti kertas kerja rekonsiliasi bulanan yang ditandatangani petugas dan uji ulang akurasi matematisnya.`,
+        risks: `Kesalahan posting atau manipulasi sub-buku besar tidak terdeteksi sebelum penyusunan laporan keuangan.`
+      }
+    ];
+
+    const DB_DATA = {
+      DB1: {
+        code: `L3.1`,
+        name: `File Transaksi (Transaction Files)`,
+        desc: `File yang dihasilkan sistem komputer berisi seluruh rincian transaksi yang diproses selama periode (harian, mingguan, atau bulanan), termasuk nama pelanggan/akun, tanggal, jumlah, klasifikasi, dan komisi tenaga penjual.`,
+        io: [
+          `Masukan: Sales Invoice (F04), Prelisting/Remittance (F05), Credit Memo (F06)`,
+          `Isi utama: Sales Transaction File, Cash Receipts Transaction File, Returns File`,
+          `Keluaran: Sumber penyusunan Jurnal/Daftar Transaksi & pembaruan AR Database`
+        ],
+        controls: [`C6`, `C10`],
+        objectives: [`Completeness`, `Accuracy`, `Posting & Summarization`],
+        risks: [`Transaksi gagal masuk ke file batch atau terproses lebih dari satu kali.`],
+        taImpact: `Merupakan lapisan data mentah sebelum diklasifikasikan ke dalam jurnal dan buku besar.`
+      },
+      DB2: {
+        code: `L3.2`,
+        name: `Jurnal & Daftar Transaksi (Journals / Listings)`,
+        desc: `Laporan atau jurnal yang dihasilkan dari file transaksi: Sales Journal (penjualan tunai & kredit), Cash Receipts Journal, Sales Returns Journal, serta General Journal (untuk write-off dan bad debt expense).`,
+        io: [
+          `Masukan: File Transaksi (L3.1) dan Formulir Otorisasi / Penyesuaian (F07, F08)`,
+          `Keluaran: Total per nomor akun yang diposting simultan ke AR Database & General Ledger`
+        ],
+        controls: [`C8`, `C10`],
+        objectives: [`Posting & Summarization`, `Classification`, `Timing`],
+        risks: [`Penjumlahan jurnal (footing/cross-footing) tidak akurat atau posting ke periode akuntansi yang salah.`],
+        taImpact: `Sumber langsung bagi angka-angka agregat yang masuk ke Debit dan Kredit Akun T.`
+      },
+      DB3: {
+        code: `L3.3`,
+        name: `Accounts Receivable Database (Subledger)`,
+        desc: `Basis data pembantu yang mencatat saldo awal, setiap penjualan kredit, penerimaan kas, retur, penghapusan, dan saldo akhir per masing-masing pelanggan. Menghasilkan Aged AR Trial Balance dan Monthly Statements.`,
+        io: [
+          `Masukan: Sales Journal, Cash Receipts Journal, Credit Memo, Write-off`,
+          `Keluaran: Aged AR Trial Balance (dasar F08) dan Monthly Statements (C9)`
+        ],
+        controls: [`C9`, `C10`, `C11`],
+        objectives: [`Posting & Summarization`, `Accuracy`],
+        risks: [`Total rincian pelanggan tidak cocok dengan akun pengendali AR di General Ledger.`],
+        taImpact: `Menyediakan rincian pendukung bagi saldo akhir Akun T Accounts Receivable dan dasar penilaian Allowance for Uncollectible Accounts.`
+      },
+      DB4: {
+        code: `L3.4`,
+        name: `General Ledger & Laporan Keuangan`,
+        desc: `Buku Besar Umum yang mengikhtisarkan seluruh saldo akun pengendali (Sales, Accounts Receivable, Cash in Bank, Allowance for Uncollectible Accounts) untuk menyusun Laporan Keuangan.`,
+        io: [
+          `Masukan: Ringkasan jurnal bulanan dan jurnal penyesuaian dari L3.2`,
+          `Keluaran: Neraca Saldo, Laporan Laba Rugi, dan Laporan Posisi Keuangan`
+        ],
+        controls: [`C10`, `C11`],
+        objectives: [`Posting & Summarization`, `Presentation`],
+        risks: [`Ketidakcocokan antara sub-buku besar dan GL atau pengungkapan laporan keuangan tidak memadai.`],
+        taImpact: `Rumah bagi keempat Akun T utama yang menjadi sasaran pengujian saldo akhir (Fase III Audit).`
+      }
+    };
+
+    const TA_DATA = {
+      TA_SALES: {
+        code: `AKUN T · 01`,
+        name: `Sales (Penjualan)`,
+        desc: `Akun pendapatan utama yang mencatat seluruh penyerahan barang atau jasa kepada pelanggan, baik melalui penjualan tunai maupun penjualan secara kredit.`,
+        io: [
+          `Sisi Debit: Tidak ada transaksi rutin (retur dicatat di akun kontra Sales Returns & Allowances)`,
+          `Sisi Kredit: Penjualan Tunai (Cash sales) dan Penjualan Kredit (Sales on account)`
+        ],
+        controls: [`C2`, `C4`, `C5`, `C6`, `C7`, `C8`],
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`, `Timing`],
+        risks: [`Lebih saji (overstatement) pendapatan melalui penjualan fiktif atau cutoff prematur di akhir tahun.`],
+        taImpact: `Saldo Kredit akun Sales dijumlahkan dan dikurangi Sales Returns & Allowances serta Cash Discounts untuk menghasilkan Penjualan Bersih.`
+      },
+      TA_AR: {
+        code: `AKUN T · 02`,
+        name: `Accounts Receivable (Piutang Usaha)`,
+        desc: `Akun aset lancar sentral yang menampung hampir seluruh transaksi siklus ini (kecuali penjualan tunai). Total saldo akhirnya harus sama persis dengan jumlah seluruh pelanggan di AR Database (C11).`,
+        io: [
+          `Sisi Debit: Saldo Awal + Penjualan Kredit (T1)`,
+          `Sisi Kredit: Penerimaan Kas (T2) + Retur & Pengurangan (T3) + Write-off Piutang Macet (T4)`
+        ],
+        controls: [`C1`, `C2`, `C3`, `C9`, `C10`, `C11`],
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`, `Posting & Summarization`],
+        risks: [`Piutang tidak tertagih masih tercatat, atau piutang fiktif akibat kas pelanggan digelapkan (lapping).`],
+        taImpact: `Menjadi akun utama pengujian konfirmasi piutang pada Fase III (Tests of Details of Balances).`
+      },
+      TA_CASH: {
+        code: `AKUN T · 03`,
+        name: `Cash in Bank (Kas di Bank)`,
+        desc: `Akun penghubung lintas siklus yang menerima arus masuk operasi utama dari penjualan tunai (T1) dan penagihan piutang usaha (T2). Arus keluar (Kredit) berasal dari siklus akuisisi & pembayaran.`,
+        io: [
+          `Sisi Debit: Penjualan Tunai (T1) + Penerimaan Kas Pelunasan Piutang (T2)`,
+          `Sisi Kredit: Pengeluaran kas (berasal dari Siklus Akuisisi & Pembayaran — Bab 18)`
+        ],
+        controls: [`C3`, `C9`, `C10`],
+        objectives: [`Completeness`, `Occurrence`, `Accuracy`, `Timing`],
+        risks: [`Pencurian kas sebelum dicatat (skimming) atau setoran dalam perjalanan fiktif di akhir periode.`],
+        taImpact: `Diverifikasi melalui Proof of Cash Receipts dan rekonsiliasi bank pada Bab 23.`
+      },
+      TA_AFDA: {
+        code: `AKUN T · 04`,
+        name: `Allowance for Uncollectible Accounts`,
+        desc: `Akun kontra-aset (penyisihan kerugian piutang) yang mengurangi nilai piutang bruto menjadi Nilai Realisasi Bersih (Net Realizable Value) pada laporan posisi keuangan.`,
+        io: [
+          `Sisi Debit: Penghapusan Piutang Tak Tertagih / Write-off (T4)`,
+          `Sisi Kredit: Saldo Awal + Estimasi Beban Kerugian Piutang / Bad Debt Expense (T5)`
+        ],
+        controls: [`C3`, `C8`, `C11`],
+        objectives: [`Accuracy`, `Occurrence`, `Classification`],
+        risks: [`Penyisihan terlalu kecil (understated) sehingga aset bersih piutang terlalu tinggi, atau debit write-off dipakai menutupi fraud kas.`],
+        taImpact: `Saldo Kredit akun ini dikurangkan dari Debit Accounts Receivable untuk menentukan nilai wajar piutang.`
+      }
+    };
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+
+    let activeTx = `ALL`;
+    let hoverMode = false;
+    let selectedKind = `fn`;
+    let selectedId = `F01`;
+
+    const INITIAL_SIM = {
+      salesCash: 300,
+      salesCredit: 1200,
+      arBeg: 250,
+      arCashCredit: 950,
+      arRet: 60,
+      arWo: 20,
+      cashSales: 300,
+      cashRec: 850,
+      afdaBeg: 22,
+      afdaWo: 20,
+      afdaEst: 30,
+      logs: [
+        { text: `Inisialisasi saldo awal ilustratif (Penjualan 1.500, AR Awal 250, Retur 60, Write-off 20, Estimasi Bad Debt 30).`, tag: `BASE` }
+      ]
+    };
+
+    let simState = JSON.parse(JSON.stringify(INITIAL_SIM));
+
+    // =========================================================================
+    // INITIALIZATION & RENDERING
+    // =========================================================================
+
+    function initApp() {
+      renderControlTable();
+      updateSimulationUI();
+      applyTxFilter(`ALL`);
+      inspectItem(`fn`, `F01`);
+      window.addEventListener(`resize`, scheduleDrawWires);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(scheduleDrawWires);
+      }
+      setTimeout(scheduleDrawWires, 120);
+    }
+
+    function selectTxClass(txCode) {
+      activeTx = txCode;
+      const tabs = document.querySelectorAll(`.tx-tab`);
+      tabs.forEach(function (tab) {
+        const isMatch = tab.getAttribute(`data-tx`) === txCode;
+        tab.classList.toggle(`is-active`, isMatch);
+        tab.setAttribute(`aria-selected`, isMatch ? `true` : `false`);
+      });
+
+      applyTxFilter(txCode);
+      const txInfo = TX_CLASSES[txCode];
+      if (txInfo) {
+        setStatus(`Filter aktif: ${txInfo.code} — ${txInfo.name}.`, `Jalur aktif: ${txInfo.fns.length} fungsi · ${txInfo.tas.length} Akun T`);
+        if (txCode !== `ALL`) {
+          inspectTxOverview(txCode);
+        }
+      }
+      scheduleDrawWires();
+    }
+
+    function resetHighlight() {
+      selectTxClass(`ALL`);
+      inspectItem(`fn`, `F01`);
+    }
+
+    function applyTxFilter(txCode) {
+      const txObj = TX_CLASSES[txCode] || TX_CLASSES.ALL;
+      const cards = document.querySelectorAll(`.node-card, .t-account-card`);
+      cards.forEach(function (card) {
+        const kind = card.getAttribute(`data-kind`);
+        const id = card.getAttribute(`data-id`);
+        let active = false;
+        if (txCode === `ALL`) {
+          active = true;
+        } else if (kind === `fn`) {
+          active = txObj.fns.indexOf(id) !== -1;
+        } else if (kind === `db`) {
+          active = txObj.dbs.indexOf(id) !== -1;
+        } else if (kind === `ta`) {
+          active = txObj.tas.indexOf(id) !== -1;
+        }
+        card.classList.toggle(`is-dimmed`, !active);
+      });
+
+      const dbItems = document.querySelectorAll(`.db-item`);
+      dbItems.forEach(function (item) {
+        const raw = item.getAttribute(`data-item-tx`) || ``;
+        const list = raw.split(`,`);
+        const lit = txCode !== `ALL` && list.indexOf(txCode) !== -1;
+        item.classList.toggle(`is-lit`, lit);
+      });
+
+      const tEntries = document.querySelectorAll(`.t-entry`);
+      tEntries.forEach(function (entry) {
+        const raw = entry.getAttribute(`data-entry-tx`) || ``;
+        const list = raw.split(`,`);
+        const lit = txCode !== `ALL` && list.indexOf(txCode) !== -1;
+        entry.classList.toggle(`is-lit`, lit);
+      });
+    }
+
+    function toggleHoverMode(btn) {
+      hoverMode = !hoverMode;
+      btn.setAttribute(`aria-pressed`, hoverMode ? `true` : `false`);
+      btn.textContent = hoverMode ? `Mode Inspektor: Ikuti Hover` : `Mode Inspektor: Klik (Stabil)`;
+    }
+
+    function handleCardKey(e, kind, id) {
+      if (e.key === `Enter` || e.key === ` `) {
+        e.preventDefault();
+        inspectItem(kind, id);
+      }
+    }
+
+    function hoverItem(kind, id) {
+      const label = resolveShortTitle(kind, id);
+      setStatus(`Sorotan: ${label} — Klik untuk mengunci detail di panel Inspektor.`, `Terhubung ke jalur aktif`);
+      if (hoverMode) {
+        inspectItem(kind, id, true);
+      }
+    }
+
+    function unhoverItem() {
+      const txInfo = TX_CLASSES[activeTx] || TX_CLASSES.ALL;
+      setStatus(`Filter aktif: ${txInfo.code} — ${txInfo.name}.`, `Fokus terpilih: ${selectedId}`);
+    }
+
+    function setStatus(text, hint) {
+      const st = document.getElementById(`status-text`);
+      const sh = document.getElementById(`status-hint`);
+      if (st) st.textContent = text;
+      if (sh && hint) sh.textContent = hint;
+    }
+
+    function resolveShortTitle(kind, id) {
+      if (kind === `fn` && FUNCTIONS_DATA[id]) return `${id} · ${FUNCTIONS_DATA[id].name}`;
+      if (kind === `doc` && DOCUMENTS_DATA[id]) return `Dokumen · ${DOCUMENTS_DATA[id].name}`;
+      if (kind === `db` && DB_DATA[id]) return `${DB_DATA[id].code} · ${DB_DATA[id].name}`;
+      if (kind === `ta` && TA_DATA[id]) return `Akun T · ${TA_DATA[id].name}`;
+      if (kind === `ctrl`) {
+        const c = CONTROLS_DATA.find(function (x) { return x.code === id; });
+        if (c) return `Kontrol ${c.code} · ${c.title}`;
+      }
+      return id;
+    }
+
+    function clearSelectionRings() {
+      const prev = document.querySelectorAll(`.is-selected`);
+      prev.forEach(function (el) { el.classList.remove(`is-selected`); });
+    }
+
+    function inspectTxOverview(txCode) {
+      const tx = TX_CLASSES[txCode];
+      if (!tx) return;
+      clearSelectionRings();
+      const tab = document.querySelector(`.tx-tab[data-tx="${txCode}"]`);
+      if (tab) tab.classList.add(`is-active`);
+
+      const relCtrls = [];
+      tx.fns.forEach(function (fId) {
+        const f = FUNCTIONS_DATA[fId];
+        if (f) {
+          f.controls.forEach(function (c) {
+            if (relCtrls.indexOf(c) === -1) relCtrls.push(c);
+          });
+        }
+      });
+
+      renderInspector({
+        kicker: `KELAS TRANSAKSI · ${tx.code}`,
+        title: tx.name,
+        badge: `KELAS TRANSAKSI`,
+        desc: tx.desc,
+        ioLabel: `Fungsi Bisnis & Basis Data Terlibat`,
+        ioList: [
+          `Fungsi Bisnis: ${tx.fns.map(function (id) { return `${id} (${FUNCTIONS_DATA[id].name})`; }).join(`, `)}`,
+          `Basis Data: File Transaksi → Jurnal → AR Database → General Ledger`
+        ],
+        controls: relCtrls,
+        objectives: [`Occurrence`, `Completeness`, `Accuracy`, `Posting & Summarization`],
+        risks: [
+          `Klik salah satu fungsi (F01–F08), dokumen sumber, atau gerbang kontrol (${relCtrls.join(`, `)}) di diagram untuk menelusuri risiko spesifiknya.`
+        ],
+        taImpact: `Akun T terdampak langsung: ${tx.tas.map(function (t) { return TA_DATA[t].name; }).join(`, `)}.`
+      });
+    }
+
+    function inspectItem(kind, id, fromHover) {
+      selectedKind = kind;
+      selectedId = id;
+      clearSelectionRings();
+
+      let payload = null;
+
+      if (kind === `fn` && FUNCTIONS_DATA[id]) {
+        const f = FUNCTIONS_DATA[id];
+        const el = document.getElementById(`node-${id}`);
+        if (el) el.classList.add(`is-selected`);
+        payload = {
+          kicker: `FUNGSI BISNIS · ${f.code} (${f.en})`,
+          title: `${f.code} · ${f.name}`,
+          badge: `FUNGSI ${f.tx}`,
+          desc: f.desc,
+          ioLabel: `Aliran Masukan, Dokumen Sumber & Keluaran`,
+          ioList: f.io,
+          controls: f.controls,
+          objectives: f.objectives,
+          risks: f.risks,
+          taImpact: f.taImpact
+        };
+      } else if (kind === `doc` && DOCUMENTS_DATA[id]) {
+        const d = DOCUMENTS_DATA[id];
+        const chips = document.querySelectorAll(`[id^="doc-${id}"]`);
+        chips.forEach(function (c) { c.classList.add(`is-selected`); });
+        payload = {
+          kicker: `DOKUMEN SUMBER · ${d.code}`,
+          title: d.name,
+          badge: `DOKUMEN`,
+          desc: d.desc,
+          ioLabel: `Asal Fungsi Bisnis`,
+          ioList: [`Fungsi Terkait: ${d.fn}`],
+          controls: d.controls,
+          objectives: d.objectives,
+          risks: d.risks,
+          taImpact: d.taImpact
+        };
+      } else if (kind === `db` && DB_DATA[id]) {
+        const db = DB_DATA[id];
+        const el = document.getElementById(`node-${id}`);
+        if (el) el.classList.add(`is-selected`);
+        payload = {
+          kicker: `LAPISAN C · ${db.code}`,
+          title: db.name,
+          badge: `BASIS DATA`,
+          desc: db.desc,
+          ioLabel: `Aliran Data & Rekaman`,
+          ioList: db.io,
+          controls: db.controls,
+          objectives: db.objectives,
+          risks: db.risks,
+          taImpact: db.taImpact
+        };
+      } else if (kind === `ta` && TA_DATA[id]) {
+        const ta = TA_DATA[id];
+        const el = document.getElementById(`node-${id}`);
+        if (el) el.classList.add(`is-selected`);
+        payload = {
+          kicker: ta.code,
+          title: ta.name,
+          badge: `AKUN T`,
+          desc: ta.desc,
+          ioLabel: `Mekanisme Debit & Kredit`,
+          ioList: ta.io,
+          controls: ta.controls,
+          objectives: ta.objectives,
+          risks: ta.risks,
+          taImpact: ta.taImpact
+        };
+      } else if (kind === `ctrl`) {
+        const c = CONTROLS_DATA.find(function (x) { return x.code === id; });
+        if (c) {
+          const pills = document.querySelectorAll(`.ctrl-pill[data-ctrl="${id}"]`);
+          pills.forEach(function (p) { p.classList.add(`is-selected`); });
+          const row = document.getElementById(`ctrl-row-${id}`);
+          if (row) row.classList.add(`is-selected`);
+          payload = {
+            kicker: `GERBANG KONTROL · ${c.code}`,
+            title: `${c.code} · ${c.title}`,
+            badge: `KONTROL KUNCI`,
+            desc: c.desc,
+            ioLabel: `Lokasi Penerapan & Uji Auditor (TOC)`,
+            ioList: [
+              `Titik Penerapan: ${c.fn}`,
+              `Prosedur Uji Kontrol (TOC): ${c.toc}`
+            ],
+            controls: [c.code],
+            objectives: c.objectives,
+            risks: [c.risks],
+            taImpact: `Menjaga integritas data transaksi sebelum diposting ke AR Database dan General Ledger.`
+          };
+        }
+      }
+
+      if (payload) {
+        renderInspector(payload);
+        if (!fromHover) {
+          setStatus(`Detail terkunci: ${payload.title}.`, `Gunakan tab T1–T5 atau klik elemen lain`);
+        }
+      }
+      scheduleDrawWires();
+    }
+
+    function renderInspector(data) {
+      const kickerEl = document.getElementById(`insp-kicker`);
+      const titleEl = document.getElementById(`insp-title`);
+      const badgeEl = document.getElementById(`insp-badge`);
+      const descEl = document.getElementById(`insp-desc`);
+      const ioLabelEl = document.getElementById(`insp-io-label`);
+      const ioEl = document.getElementById(`insp-io`);
+      const ctrlEl = document.getElementById(`insp-controls`);
+      const objEl = document.getElementById(`insp-objectives`);
+      const riskEl = document.getElementById(`insp-risks`);
+      const taEl = document.getElementById(`insp-ta-impact`);
+
+      if (kickerEl) kickerEl.textContent = data.kicker;
+      if (titleEl) titleEl.textContent = data.title;
+      if (badgeEl) badgeEl.textContent = data.badge;
+      if (descEl) descEl.textContent = data.desc;
+      if (ioLabelEl) ioLabelEl.textContent = data.ioLabel;
+
+      if (ioEl) {
+        ioEl.innerHTML = data.ioList.map(function (line) {
+          return `<div>${escapeHtml(line)}</div>`;
+        }).join(``);
+      }
+
+      if (ctrlEl) {
+        if (data.controls && data.controls.length > 0) {
+          ctrlEl.innerHTML = data.controls.map(function (code) {
+            const c = CONTROLS_DATA.find(function (x) { return x.code === code; });
+            if (!c) return ``;
+            return `<div><strong>${escapeHtml(c.code)}:</strong> ${escapeHtml(c.title)}</div>`;
+          }).join(``);
+        } else {
+          ctrlEl.innerHTML = `<div>Tidak ada kode kontrol C1–C11 spesifik pada item ini.</div>`;
+        }
+      }
+
+      if (objEl) {
+        objEl.innerHTML = (data.objectives || []).map(function (obj) {
+          return `<span class="tag">${escapeHtml(obj)}</span>`;
+        }).join(``);
+      }
+
+      if (riskEl) {
+        riskEl.innerHTML = (data.risks || []).map(function (r) {
+          return `<li>${escapeHtml(r)}</li>`;
+        }).join(``);
+      }
+
+      if (taEl) taEl.textContent = data.taImpact;
+    }
+
+    // =========================================================================
+    // INTERACTIVE T-ACCOUNTS SIMULATOR
+    // =========================================================================
+
+    function postSampleTx(type) {
+      if (type === `credit_sale`) {
+        simState.salesCredit += 250;
+        simState.logs.unshift({
+          text: `Penjualan Kredit +250 jt → Dr. Accounts Receivable (250) | Cr. Sales (250) [F01→F04, C1–C8, C10]`,
+          tag: `T1`
+        });
+        selectTxClass(`T1`);
+      } else if (type === `cash_sale`) {
+        simState.salesCash += 60;
+        simState.cashSales += 60;
+        simState.logs.unshift({
+          text: `Penjualan Tunai +60 jt → Dr. Cash in Bank (60) | Cr. Sales (60) [F04, C3, C7, C8]`,
+          tag: `T1`
+        });
+        selectTxClass(`T1`);
+      } else if (type === `cash_receipt`) {
+        simState.arCashCredit += 180;
+        simState.cashRec += 180;
+        simState.logs.unshift({
+          text: `Penerimaan Kas Piutang +180 jt → Dr. Cash in Bank (180) | Cr. Accounts Receivable (180) [F05, C3, C9]`,
+          tag: `T2`
+        });
+        selectTxClass(`T2`);
+      } else if (type === `sales_return`) {
+        simState.arRet += 15;
+        simState.logs.unshift({
+          text: `Retur Penjualan +15 jt → Dr. Sales Returns & Allowances (15) | Cr. Accounts Receivable (15) [F06, Credit Memo]`,
+          tag: `T3`
+        });
+        selectTxClass(`T3`);
+      } else if (type === `write_off`) {
+        simState.arWo += 12;
+        simState.afdaWo += 12;
+        simState.logs.unshift({
+          text: `Write-off Piutang Macet +12 jt → Dr. Allowance for Uncollectible Accounts (12) | Cr. Accounts Receivable (12) [F07, C3/C8]`,
+          tag: `T4`
+        });
+        selectTxClass(`T4`);
+      } else if (type === `bad_debt`) {
+        simState.afdaEst += 20;
+        simState.logs.unshift({
+          text: `Estimasi Bad Debt +20 jt → Dr. Bad Debt Expense (20) | Cr. Allowance for Uncollectible Accounts (20) [F08, Aged AR]`,
+          tag: `T5`
+        });
+        selectTxClass(`T5`);
+      }
+
+      updateSimulationUI();
+    }
+
+    function resetSimulation() {
+      simState = JSON.parse(JSON.stringify(INITIAL_SIM));
+      updateSimulationUI();
+      selectTxClass(`ALL`);
+      setStatus(`Simulasi Akun T dikembalikan ke saldo awal referensi.`, `Saldo awal aktif`);
+    }
+
+    function updateSimulationUI() {
+      const salesTotal = simState.salesCash + simState.salesCredit;
+      const arEnd = simState.arBeg + simState.salesCredit - simState.arCashCredit - simState.arRet - simState.arWo;
+      const cashInTotal = simState.cashSales + simState.cashRec;
+      const afdaEnd = simState.afdaBeg + simState.afdaEst - simState.afdaWo;
+      const netSales = salesTotal - simState.arRet;
+      const nrv = arEnd - afdaEnd;
+
+      setText(`val-sales-cash`, formatNum(simState.salesCash));
+      setText(`val-sales-credit`, formatNum(simState.salesCredit));
+      setText(`bal-sales`, `Rp ${formatNum(salesTotal)} jt`);
+
+      setText(`val-ar-beg`, formatNum(simState.arBeg));
+      setText(`val-ar-sales`, formatNum(simState.salesCredit));
+      setText(`val-ar-cash`, formatNum(simState.arCashCredit));
+      setText(`val-ar-ret`, formatNum(simState.arRet));
+      setText(`val-ar-wo`, formatNum(simState.arWo));
+      setText(`bal-ar`, `Rp ${formatNum(arEnd)} jt`);
+
+      setText(`val-cash-sales`, formatNum(simState.cashSales));
+      setText(`val-cash-rec`, formatNum(simState.cashRec));
+      setText(`bal-cash`, `Rp ${formatNum(cashInTotal)} jt`);
+
+      setText(`val-afda-wo`, formatNum(simState.afdaWo));
+      setText(`val-afda-beg`, formatNum(simState.afdaBeg));
+      setText(`val-afda-est`, formatNum(simState.afdaEst));
+      setText(`bal-afda`, `Rp ${formatNum(afdaEnd)} jt`);
+
+      setText(`sum-net-sales`, `Rp ${formatNum(netSales)} jt`);
+      setText(`sum-ar-gross`, `Rp ${formatNum(arEnd)} jt`);
+      setText(`sum-afda`, `Rp ${formatNum(afdaEnd)} jt`);
+      setText(`sum-nrv`, `Rp ${formatNum(nrv)} jt`);
+      setText(`sum-cash`, `Rp ${formatNum(cashInTotal)} jt`);
+
+      const logList = document.getElementById(`journal-log-list`);
+      const logCount = document.getElementById(`log-count`);
+      if (logCount) logCount.textContent = `${simState.logs.length} catatan aktivitas`;
+      if (logList) {
+        logList.innerHTML = simState.logs.map(function (entry) {
+          return `<li class="log-item"><span>${escapeHtml(entry.text)}</span><span class="log-mono">${escapeHtml(entry.tag)}</span></li>`;
+        }).join(``);
+      }
+    }
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function formatNum(num) {
+      return Number(num).toLocaleString(`id-ID`);
+    }
+
+    // =========================================================================
+    // CONTROL MATRIX TABLE (C1 - C11)
+    // =========================================================================
+
+    function renderControlTable(filterText, objFilter) {
+      const tbody = document.getElementById(`ctrl-table-body`);
+      if (!tbody) return;
+
+      const q = (filterText || ``).trim().toLowerCase();
+      const obj = objFilter || `ALL`;
+
+      const filtered = CONTROLS_DATA.filter(function (c) {
+        const matchObj = obj === `ALL` || c.objectives.indexOf(obj) !== -1;
+        const blob = `${c.code} ${c.fn} ${c.title} ${c.desc} ${c.objectives.join(` `)} ${c.toc}`.toLowerCase();
+        const matchText = q === `` || blob.indexOf(q) !== -1;
+        return matchObj && matchText;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5">Tidak ada kontrol internal yang cocok dengan filter pencarian Anda. Kosongkan kata kunci atau ubah filter tujuan audit.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(function (c) {
+        const tags = c.objectives.map(function (o) {
+          return `<span class="tag tag-neutral" style="margin:2px;">${escapeHtml(o)}</span>`;
+        }).join(``);
+        return `
+          <tr id="ctrl-row-${c.code}" onclick="inspectItem('ctrl', '${c.code}')" tabindex="0" onkeydown="handleCardKey(event, 'ctrl', '${c.code}')">
+            <td><strong>${escapeHtml(c.code)}</strong></td>
+            <td>${escapeHtml(c.fn)}</td>
+            <td><strong>${escapeHtml(c.title)}</strong><br><span style="color:var(--on-surface-variant);">${escapeHtml(c.desc)}</span></td>
+            <td>${tags}</td>
+            <td>${escapeHtml(c.toc)}</td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    function filterControlTable() {
+      const searchEl = document.getElementById(`ctrl-search`);
+      const objEl = document.getElementById(`ctrl-obj-filter`);
+      const q = searchEl ? searchEl.value : ``;
+      const obj = objEl ? objEl.value : `ALL`;
+      renderControlTable(q, obj);
+    }
+
+    // =========================================================================
+    // SVG ARCHITECTURAL FLOW WIRES
+    // =========================================================================
+
+    let wireTimer = null;
+    function scheduleDrawWires() {
+      if (wireTimer) cancelAnimationFrame(wireTimer);
+      wireTimer = requestAnimationFrame(drawWires);
+    }
+
+    function drawWires() {
+      const stage = document.getElementById(`diagram-stage`);
+      const svg = document.getElementById(`flow-svg`);
+      if (!stage || !svg) return;
+
+      const stageRect = stage.getBoundingClientRect();
+      if (stageRect.width < 10 || stageRect.height < 10) return;
+
+      svg.setAttribute(`viewBox`, `0 0 ${stageRect.width} ${stageRect.height}`);
+
+      // Architectural connections: [fromId, toId, txList]
+      const edges = [
+        [`node-F01`, `node-F02`, [`T1`]],
+        [`node-F02`, `node-F03`, [`T1`]],
+        [`node-F03`, `node-F04`, [`T1`]],
+        [`node-F04`, `node-DB1`, [`T1`]],
+        [`node-F05`, `node-DB1`, [`T2`]],
+        [`node-F06`, `node-DB1`, [`T3`]],
+        [`node-F07`, `node-DB2`, [`T4`]],
+        [`node-F08`, `node-DB2`, [`T5`]],
+        [`node-DB1`, `node-DB2`, [`T1`, `T2`, `T3`]],
+        [`node-DB2`, `node-DB3`, [`T1`, `T2`, `T3`, `T4`]],
+        [`node-DB3`, `node-DB4`, [`T1`, `T2`, `T3`, `T4`, `T5`]],
+        [`node-DB4`, `node-TA_SALES`, [`T1`]],
+        [`node-DB4`, `node-TA_AR`, [`T1`, `T2`, `T3`, `T4`]],
+        [`node-DB4`, `node-TA_CASH`, [`T1`, `T2`]],
+        [`node-DB4`, `node-TA_AFDA`, [`T4`, `T5`]]
+      ];
+
+      let svgContent = ``;
+
+      edges.forEach(function (edge) {
+        const fromEl = document.getElementById(edge[0]);
+        const toEl = document.getElementById(edge[1]);
+        if (!fromEl || !toEl) return;
+
+        const r1 = fromEl.getBoundingClientRect();
+        const r2 = toEl.getBoundingClientRect();
+
+        const x1 = r1.left - stageRect.left + r1.width / 2;
+        const y1 = r1.top - stageRect.top + r1.height / 2;
+        const x2 = r2.left - stageRect.left + r2.width / 2;
+        const y2 = r2.top - stageRect.top + r2.height / 2;
+
+        // Connect bottom-to-top when vertical gap exists, else right-to-left
+        let pathD = ``;
+        const verticalDelta = r2.top - r1.bottom;
+        if (verticalDelta > 12) {
+          const startY = r1.bottom - stageRect.top;
+          const endY = r2.top - stageRect.top;
+          const midY = startY + (endY - startY) * 0.5;
+          pathD = `M ${x1} ${startY} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${endY}`;
+        } else if (r2.left - r1.right > 6) {
+          const startX = r1.right - stageRect.left;
+          const endX = r2.left - stageRect.left;
+          pathD = `M ${startX} ${y1} L ${endX} ${y2}`;
+        } else {
+          pathD = `M ${x1} ${y1} L ${x2} ${y2}`;
+        }
+
+        const isActive = activeTx === `ALL` || edge[2].indexOf(activeTx) !== -1;
+        const cls = isActive ? (activeTx === `ALL` ? `wire-base` : `wire-active`) : `wire-base wire-dimmed`;
+        svgContent += `<path d="${pathD}" class="${cls}" />`;
+      });
+
+      svg.innerHTML = svgContent;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`);
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>
